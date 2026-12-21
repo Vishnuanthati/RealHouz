@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { ArrowUpRight, ArrowRight, MapPin, Layers, Box, Search, Check, SlidersHorizontal, Compass, Grid2X2, Clock3, Download, Bookmark, RotateCw, Info, X, Plus, ShieldCheck, Send, MessageCircle, Leaf, House, Map, Upload, Sun, Moon, Expand } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ArrowUpRight, ArrowRight, MapPin, Layers, Box, Search, Check, SlidersHorizontal, Compass, Grid2X2, Clock3, Download, Bookmark, RotateCw, Info, X, Plus, ShieldCheck, Send, MessageCircle, Leaf, House, Map, Upload, Sun, Moon, Expand, Sparkles, Footprints, Play, Pause } from 'lucide-react';
 import { Site, Design, sampleSite, concepts, calculate, geometry, fit, Feasibility, RULE_URL, RULE_VERSION, ZONE_URL, ScheduleInput, defaultSchedule, siteSchema, designSchema } from '@/lib/engine';
 import { Listing, listings, money } from '@/lib/data';
 import { browserDb, configured } from '@/lib/supabase-browser';
@@ -28,8 +29,10 @@ import DiscoverPropertyCard from './discover/discover-property-card';
 import { normalizeBaseListing, type DiscoverInputLike } from '@/lib/discover-engine';
 import { ALL_DISCOVER_SAMPLES } from '@/lib/discover-samples';
 import type { GeneratedBuildingPlan, ProjectDesignBrief } from '@/lib/design-studio';
-import { calculateConstructionBudget, calculateConstructionTimeline11, createDefaultRooms, createInitialStudioConfig, generateSynchronizedFloorPlan, type StudioConfig, type StudioLiveRateOverrides } from '@/lib/studio-architect';
+import { calculateConstructionBudget, calculateConstructionTimeline11, createDefaultRooms, createInitialStudioConfig, generateFilterAwareRedesign, generateSynchronizedFloorPlan, REDESIGN_VARIANT_LABELS, type StudioConfig, type StudioLiveRateOverrides } from '@/lib/studio-architect';
 import { type RoomInteriorConfig } from '@/lib/interior-catalog';
+import BuySearchBar from './buy/buy-search-bar';
+import { filterAndRankBuyListings } from '@/lib/buy-search';
 import SecondaryNavBar from './secondary-nav-bar';
 import EstimationPage from './estimation-page';
 import BuildConnectPage from './buildconnect-page';
@@ -120,11 +123,16 @@ async function upsertSupabaseProject(
   return { error: first.error };
 }
 export default function StudioApp({ initialPage = 'home' }: { initialPage?: string }) {
+  const router = useRouter();
   const { user, setUser, tell, openAuth, setStudioPage, registerStudioNavigator } = useSiteShell();
   const [showcase, setShowcase] = useState(0);
   const [page, setPage] = useState(initialPage), [demo, setDemo] = useState<DemoData>(emptyDemo), [authUrlError, setAuthUrlError] = useState(''), [modal, setModal] = useState<'visit' | 'detail' | null>(null), [active, setActive] = useState<Listing>(listings[0]), [site, setSite] = useState<Site>(sampleSite), [design, setDesign] = useState<Design>(concepts[0]), [studioConfig, setStudioConfig] = useState<StudioConfig>(() => createInitialStudioConfig(sampleSite, concepts[0])), [interiorRooms, setInteriorRooms] = useState<Record<string, RoomInteriorConfig>>({}), [interiorSavedCost, setInteriorSavedCost] = useState<number | undefined>(undefined), [liveRateOverrides, setLiveRateOverrides] = useState<StudioLiveRateOverrides | undefined>(undefined), [activeProjectId, setActiveProjectId] = useState<string | null>(null), [activeProjectName, setActiveProjectName] = useState<string | null>(null), [projectsLoading, setProjectsLoading] = useState(false), [compareSelection, setCompareSelection] = useState<{ plotIds: string[]; villaIds: string[] }>({ plotIds: [], villaIds: [] }), [scheduleInput, setScheduleInput] = useState<ScheduleInput>(defaultSchedule), [allListings, setAllListings] = useState<Listing[]>(initialListings), [liveProjects, setLiveProjects] = useState<Project[]>([]), [liveVisits, setLiveVisits] = useState<Visit[]>([]), [liveFavorites, setLiveFavorites] = useState<string[]>([]);
   const result = calculate(site, undefined, geometry(calculate(site), design).height);
   const go = useCallback((p: string) => {
+    if (!user && !['home', 'sell', 'auth'].includes(p)) {
+      openAuth({ targetHref: p === 'home' ? '/' : '/' + p, promptNote: 'Sign in as a User, Seller, or Admin before continuing.' });
+      return;
+    }
     if (p === 'admin') {
       window.location.assign('/admin');
       return;
@@ -133,7 +141,7 @@ export default function StudioApp({ initialPage = 'home' }: { initialPage?: stri
     setStudioPage(p);
     window.history.pushState({}, '', p === 'home' ? '/' : `/${p}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [setStudioPage]);
+  }, [setStudioPage, user, openAuth]);
   useEffect(() => {
     registerStudioNavigator(go);
     return () => registerStudioNavigator(null);
@@ -142,7 +150,7 @@ export default function StudioApp({ initialPage = 'home' }: { initialPage?: stri
     setPage(initialPage);
     setStudioPage(initialPage);
   }, [initialPage, setStudioPage]);
-  useEffect(() => { const fn = () => { const next = location.pathname.split('/')[1] || 'home'; setPage(next); setStudioPage(next); }; window.addEventListener('popstate', fn); const sp = new URLSearchParams(window.location.search); const errParam = sp.get('auth_error') || sp.get('error_description'); if (errParam) setAuthUrlError(errParam); try { const stored = localStorage.getItem('buildscope-demo-v1'); if (stored) setDemo({ ...emptyDemo, ...JSON.parse(stored) }) } catch { } try { const cmp = localStorage.getItem(COMPARE_STORAGE_KEY); if (cmp) { const p = JSON.parse(cmp); setCompareSelection({ plotIds: Array.isArray(p.plotIds) ? p.plotIds : [], villaIds: Array.isArray(p.villaIds) ? p.villaIds : [] }) } } catch { } return () => window.removeEventListener('popstate', fn) }, [setStudioPage]);
+  useEffect(() => { const fn = () => { const next = location.pathname.split('/')[1] || 'home'; setPage(next); setStudioPage(next); }; window.addEventListener('popstate', fn); const sp = new URLSearchParams(window.location.search); const errParam = sp.get('auth_error') || sp.get('error_description'); if (errParam) setAuthUrlError(errParam); try { const stored = localStorage.getItem('buildscope-demo-v1'); if (stored) setDemo({ ...emptyDemo, ...JSON.parse(stored) }) } catch { } try { const cmp = localStorage.getItem(COMPARE_STORAGE_KEY); if (cmp) { const p = JSON.parse(cmp); setCompareSelection({ plotIds: Array.isArray(p.plotIds) ? p.plotIds : [], villaIds: Array.isArray(p.villaIds) ? p.villaIds : [] }) } } catch { } return () => window.removeEventListener('popstate', fn) }, [setStudioPage, user, openAuth]);
   function updateDemo(next: DemoData) { setDemo(next); localStorage.setItem('buildscope-demo-v1', JSON.stringify(next)) }
   async function refresh() {
     if (!user || user.demo) {
@@ -502,16 +510,13 @@ export default function StudioApp({ initialPage = 'home' }: { initialPage?: stri
               compareIds={activeBuyTab === 'villas' ? compareSelection.villaIds : compareSelection.plotIds}
               onToggleCompare={toggleCompareItem}
               onSave={favorite}
-              onOpen={(l) => {
-                setActive(l);
-                setModal('detail');
-              }}
+              onOpen={(l) => { router.push(/buy/ + encodeURIComponent(l.id)); }}
               onStudio={openStudio}
             />
           </div>
         </section>
       )}
-      {page === 'studio' && <Studio site={site} setSite={setSite} design={design} setDesign={setDesign} config={studioConfig} setConfig={setStudioConfig} scheduleInput={scheduleInput} interiorSavedCost={interiorSavedCost} liveRateOverrides={liveRateOverrides} result={result} onResetAll={() => { setInteriorSavedCost(undefined); setInteriorRooms({}); setActiveProjectId(null); setActiveProjectName(null); }} onSave={saveProject} onVisit={() => requestVisit(active)} onExport={exportReport} onSchedule={setScheduleInput} onOpenInteriorPage={() => go('interior')} tell={tell} />}
+      {page === 'studio' && <Studio interiorRooms={interiorRooms} site={site} setSite={setSite} design={design} setDesign={setDesign} config={studioConfig} setConfig={setStudioConfig} scheduleInput={scheduleInput} interiorSavedCost={interiorSavedCost} liveRateOverrides={liveRateOverrides} result={result} onResetAll={() => { setInteriorSavedCost(undefined); setInteriorRooms({}); setActiveProjectId(null); setActiveProjectName(null); }} onSave={saveProject} onVisit={() => requestVisit(active)} onExport={exportReport} onSchedule={setScheduleInput} onOpenInteriorPage={() => go('interior')} tell={tell} />}
       {page === 'estimation' && <EstimationPage />}
       {page === 'buildconnect' && <BuildConnectPage />}
       {page === 'interior' && <InteriorStudioModal mode="page" open={true} design={design} studioConfig={studioConfig} initialRoomConfigs={interiorRooms} onDesignChange={setDesign} onSaveInterior={(configs, total) => { setInteriorRooms(configs); setInteriorSavedCost(total); tell('Interior design & room budget synced with Building Studio without double-counting.') }} onReturnToDesign={(configs, total) => { setInteriorRooms(configs); setInteriorSavedCost(total); go('studio') }} onCloseCancel={() => go('studio')} />}
@@ -593,10 +598,252 @@ function PropertyCard({ listing: l, saved, compared, onCompare, onStudio, onSave
   const normalized = normalizeBaseListing(l as unknown as DiscoverInputLike);
   return <DiscoverPropertyCard item={normalized} saved={saved} compared={compared} showCompareCheckbox={false} onAddToCompareButton={onCompare} onSave={onSave} onViewDetails={onOpen} onTitleClick={onOpen} onOpenStudio={l.kind === 'plot' ? onStudio : undefined} />;
 }
-function Marketplace({ kind, data, favorites, compareIds, onToggleCompare, onSave, onOpen, onStudio }: { kind: 'plot' | 'villa'; data: Listing[]; favorites: string[]; compareIds: string[]; onToggleCompare: (l: Listing) => void; onSave: (l: Listing) => void; onOpen: (l: Listing) => void; onStudio: (l: Listing) => void }) { const [search, setSearch] = useState(''), [facing, setFacing] = useState('All'), [status, setStatus] = useState('All'), [price, setPrice] = useState(0), [area, setArea] = useState(0), [construction, setConstruction] = useState('All'), [layout, setLayout] = useState(false); const filtered = data.filter(l => l.kind === kind && `${l.name} ${l.district} ${l.locality}`.toLowerCase().includes(search.toLowerCase()) && (facing === 'All' || l.facing === facing) && (status === 'All' || l.status === status) && (!price || l.price <= price) && (!area || l.area >= area) && (construction === 'All' || String(l.construction || '').toLowerCase().includes(construction.toLowerCase()))); const showcaseImages = kind === 'plot' ? [{ src: '/images/properties/plot-corner.jpg', title: '40 ft Avenue Corner Plots', note: 'Boundary-marked plots ready for setback & 3D massing checks.' }, { src: '/images/home/residential-plot.jpg', title: 'Park-Facing Enclaves', note: 'Green-buffered residential parcels across Hyderabad, Kokapet & Karimnagar.' }, { src: '/images/home/construction-project.jpg', title: 'From Land to RCC Frame', note: 'Preview floor plans and phased schedules right inside Building Studio.' }] : [{ src: '/images/properties/courtyard-villa.jpg', title: 'Sunlit Courtyard Villas', note: 'Travertine & teak residences tailored for Telangana summers.' }, { src: '/images/properties/terrace-villa.jpg', title: 'Cantilevered Terrace Homes', note: 'Multi-storey 4 BHK layouts with landscaped upper decks.' }, { src: '/images/home/luxury-villa.jpg', title: 'Private Pool Pavilions', note: 'Indoor-outdoor living with ready & under-construction timelines.' }]; return <section className="section page-section"><div className="eyebrow">ROOTED IN TELANGANA · {kind === 'plot' ? 'BUY PLOTS' : 'BUY VILLAS'}</div><div className="section-heading"><div><h1>{kind === 'plot' ? 'Your next chapter starts here.' : 'Find a place that feels like you.'}</h1><p className="muted">{kind === 'plot' ? 'Explore Telangana residential plots with road-width context, plot dimensions, and instant 3D buildability checks.' : 'Explore ready and under-construction villas across Telangana with bedroom layouts, finish previews, and handover timelines.'} All listings shown are labelled samples.</p></div></div><div className="mb-7 grid grid-cols-1 gap-4 md:grid-cols-3">{showcaseImages.map(card => <div key={card.title} className="group relative h-48 overflow-hidden rounded-2xl border border-[#E6DEC8] bg-[#926C15] shadow-sm"><img src={card.src} alt={card.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" /><div className="absolute inset-0 bg-gradient-to-t from-[#634509]/90 via-[#634509]/30 to-transparent" /><div className="absolute bottom-3.5 left-4 right-4 text-white"><b className="block text-sm font-semibold">{card.title}</b><span className="mt-0.5 block text-xs text-[#E6DEC8]">{card.note}</span></div></div>)}</div><div className="search-bar"><Search size={20} /><input aria-label="Search properties" placeholder="Search district, locality or project name" value={search} onChange={e => setSearch(e.target.value)} /><button className="button primary" onClick={() => setSearch(search.trim())}>Search <ArrowRight size={16} /></button></div><div className="filters"><SlidersHorizontal size={17} /><select aria-label="Maximum price" value={price} onChange={e => setPrice(+e.target.value)}><option value={0}>Any price</option><option value={5000000}>Under ₹50 L</option><option value={10000000}>Under ₹1 Cr</option><option value={20000000}>Under ₹2 Cr</option><option value={50000000}>Under ₹5 Cr</option></select><select aria-label="Minimum area" value={area} onChange={e => setArea(+e.target.value)}><option value={0}>Any area</option><option value={1500}>1,500+ sq ft</option><option value={2000}>2,000+ sq ft</option><option value={2500}>2,500+ sq ft</option><option value={3500}>3,500+ sq ft</option></select><select aria-label="Facing" value={facing} onChange={e => setFacing(e.target.value)}>{['All', 'North', 'East', 'South', 'West', 'North-East', 'North-West', 'South-East', 'South-West'].map(v => <option key={v} value={v}>{v === 'All' ? 'Any facing' : `${v} facing`}</option>)}</select><select aria-label="Availability" value={status} onChange={e => setStatus(e.target.value)}>{['All', 'Available', 'Reserved', 'Sold'].map(v => <option key={v} value={v}>{v === 'All' ? 'Any availability' : v}</option>)}</select>{kind === 'villa' && <select aria-label="Construction status" value={construction} onChange={e => setConstruction(e.target.value)}>{['All', 'Ready', 'Under construction', 'Upcoming'].map(v => <option key={v} value={v}>{v === 'All' ? 'Any construction status' : v}</option>)}</select>}<button className="text-button" onClick={() => { setSearch(''); setFacing('All'); setStatus('All'); setPrice(0); setArea(0); setConstruction('All') }}>Reset</button></div><div className="results-heading"><p>{filtered.length} {kind === 'plot' ? 'plots' : 'villas'} to explore</p>{kind === 'plot' && <button className="text-button" onClick={() => setLayout(!layout)}>{layout ? <Grid2X2 size={16} /> : <Layers size={16} />} {layout ? 'Card view' : 'Explore development layout'}</button>}</div>{layout && kind === 'plot' ? <Development data={filtered.slice(0, 12)} onOpen={onOpen} /> : <div className="property-grid">{filtered.map(l => <PropertyCard key={l.id} listing={l} saved={favorites.includes(l.id)} compared={compareIds.includes(l.id)} onCompare={() => onToggleCompare(l)} onStudio={kind === 'plot' ? () => onStudio(l) : undefined} onSave={() => onSave(l)} onOpen={() => onOpen(l)} />)}</div>}{!filtered.length && <Empty icon={<Search />} title="No properties match these filters" text="Try a wider search or reset your filters." label="Reset filters" action={() => { setSearch(''); setFacing('All'); setStatus('All'); setPrice(0); setArea(0); setConstruction('All') }} />}<div className="notice space-top"><Info size={16} /> Marketplace availability does not establish planning permission or title. Check site details separately in Building Studio.</div></section> }
+function Marketplace({ kind, data, favorites, compareIds, onToggleCompare, onSave, onOpen, onStudio }: { kind: 'plot' | 'villa'; data: Listing[]; favorites: string[]; compareIds: string[]; onToggleCompare: (l: Listing) => void; onSave: (l: Listing) => void; onOpen: (l: Listing) => void; onStudio: (l: Listing) => void }) {
+  const storageKey = `realhouz-buy-state-${kind}`;
+  const [search, setSearch] = useState('');
+  const [budget, setBudget] = useState(0);
+  const [committedSearch, setCommittedSearch] = useState('');
+  const [committedBudget, setCommittedBudget] = useState(0);
+  const [searching, setSearching] = useState(false);
+  const [facing, setFacing] = useState('All');
+  const [status, setStatus] = useState('All');
+  const [price, setPrice] = useState(0);
+  const [area, setArea] = useState(0);
+  const [construction, setConstruction] = useState('All');
+  const [layout, setLayout] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          search?: string;
+          budget?: number;
+          facing?: string;
+          status?: string;
+          price?: number;
+          area?: number;
+          construction?: string;
+          layout?: boolean;
+          scrollY?: number;
+        };
+        if (typeof parsed.search === 'string') {
+          setSearch(parsed.search);
+          setCommittedSearch(parsed.search);
+        }
+        if (typeof parsed.budget === 'number') {
+          setBudget(parsed.budget);
+          setCommittedBudget(parsed.budget);
+        }
+        if (typeof parsed.facing === 'string') setFacing(parsed.facing);
+        if (typeof parsed.status === 'string') setStatus(parsed.status);
+        if (typeof parsed.price === 'number') setPrice(parsed.price);
+        if (typeof parsed.area === 'number') setArea(parsed.area);
+        if (typeof parsed.construction === 'string') setConstruction(parsed.construction);
+        if (typeof parsed.layout === 'boolean') setLayout(parsed.layout);
+        if (typeof parsed.scrollY === 'number' && parsed.scrollY > 0) {
+          requestAnimationFrame(() => window.scrollTo({ top: parsed.scrollY }));
+        }
+      }
+    } catch {
+      // ignore storage errors
+    } finally {
+      setHydrated(true);
+    }
+  }, [storageKey]);
+
+  const persistBuyState = (scrollYOverride?: number) => {
+    if (!hydrated) return;
+    try {
+      sessionStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          search,
+          budget,
+          facing,
+          status,
+          price,
+          area,
+          construction,
+          layout,
+          scrollY: scrollYOverride ?? window.scrollY,
+        }),
+      );
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  useEffect(() => {
+    persistBuyState(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated, search, budget, facing, status, price, area, construction, layout]);
+
+  const handleSearchSubmit = () => {
+    setSearching(true);
+    setCommittedSearch(search.trim());
+    setCommittedBudget(budget);
+    setTimeout(() => setSearching(false), 180);
+  };
+
+  const handleReset = () => {
+    setSearch('');
+    setBudget(0);
+    setCommittedSearch('');
+    setCommittedBudget(0);
+    setFacing('All');
+    setStatus('All');
+    setPrice(0);
+    setArea(0);
+    setConstruction('All');
+    try {
+      sessionStorage.removeItem(storageKey);
+    } catch {
+      // ignore
+    }
+  };
+
+  const { items: filtered, notice: budgetNotice } = filterAndRankBuyListings(data, {
+    kind,
+    query: committedSearch || search,
+    budget: committedBudget || budget,
+    maxPrice: price,
+    minArea: area,
+    facing,
+    status,
+    construction,
+  });
+
+  const handleOpenCard = (l: Listing) => {
+    persistBuyState(window.scrollY);
+    onOpen(l);
+  };
+
+  const showcaseImages = kind === 'plot'
+    ? [
+        { src: '/images/properties/plot-corner.jpg', title: '40 ft Avenue Corner Plots', note: 'Boundary-marked plots ready for setback & 3D massing checks.' },
+        { src: '/images/home/residential-plot.jpg', title: 'Park-Facing Enclaves', note: 'Green-buffered residential parcels across Hyderabad, Kokapet & Karimnagar.' },
+        { src: '/images/home/construction-project.jpg', title: 'From Land to RCC Frame', note: 'Preview floor plans and phased schedules right inside Building Studio.' },
+      ]
+    : [
+        { src: '/images/properties/courtyard-villa.jpg', title: 'Sunlit Courtyard Villas', note: 'Travertine & teak residences tailored for Telangana summers.' },
+        { src: '/images/properties/terrace-villa.jpg', title: 'Cantilevered Terrace Homes', note: 'Multi-storey 4 BHK layouts with landscaped upper decks.' },
+        { src: '/images/home/luxury-villa.jpg', title: 'Private Pool Pavilions', note: 'Indoor-outdoor living with ready & under-construction timelines.' },
+      ];
+
+  return (
+    <section className="section page-section">
+      <div className="eyebrow">ROOTED IN TELANGANA · {kind === 'plot' ? 'BUY PLOTS' : 'BUY VILLAS'}</div>
+      <div className="section-heading">
+        <div>
+          <h1>{kind === 'plot' ? 'Your next chapter starts here.' : 'Find a place that feels like you.'}</h1>
+          <p className="muted">
+            {kind === 'plot'
+              ? 'Explore Telangana residential plots with road-width context, plot dimensions, and instant 3D buildability checks.'
+              : 'Explore ready and under-construction villas across Telangana with bedroom layouts, finish previews, and handover timelines.'}{' '}
+            All listings shown are labelled samples.
+          </p>
+        </div>
+      </div>
+
+      <div className="mb-7 grid grid-cols-1 gap-4 md:grid-cols-3">
+        {showcaseImages.map((card) => (
+          <div key={card.title} className="group relative h-48 overflow-hidden rounded-2xl border border-[#E6DEC8] bg-[#926C15] shadow-sm">
+            <img src={card.src} alt={card.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#634509]/90 via-[#634509]/30 to-transparent" />
+            <div className="absolute bottom-3.5 left-4 right-4 text-white">
+              <b className="block text-sm font-semibold">{card.title}</b>
+              <span className="mt-0.5 block text-xs text-[#E6DEC8]">{card.note}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <BuySearchBar
+        kind={kind}
+        search={search}
+        onSearchChange={(v) => {
+          setSearch(v);
+          setCommittedSearch(v);
+        }}
+        budget={budget}
+        onBudgetChange={(v) => {
+          setBudget(v);
+          if (v === 0) setCommittedBudget(0);
+        }}
+        onSearchSubmit={handleSearchSubmit}
+        searching={searching}
+        price={price}
+        onPriceChange={setPrice}
+        area={area}
+        onAreaChange={setArea}
+        facing={facing}
+        onFacingChange={setFacing}
+        status={status}
+        onStatusChange={setStatus}
+        construction={construction}
+        onConstructionChange={setConstruction}
+        onReset={handleReset}
+      />
+
+      {budgetNotice && (
+        <div role="status" className="notice mt-4 border-[#926C15]/40 bg-[#FAF7EF] text-[#1C1710]">
+          <Info size={16} className="shrink-0 text-[#926C15]" />
+          <span>{budgetNotice}</span>
+        </div>
+      )}
+
+      <div className="results-heading">
+        <p>
+          {filtered.length} {kind === 'plot' ? 'plots' : 'villas'} to explore
+        </p>
+        {kind === 'plot' && (
+          <button type="button" className="text-button" onClick={() => setLayout(!layout)}>
+            {layout ? <Grid2X2 size={16} /> : <Layers size={16} />} {layout ? 'Card view' : 'Explore development layout'}
+          </button>
+        )}
+      </div>
+
+      {layout && kind === 'plot' ? (
+        <Development data={filtered.slice(0, 12)} onOpen={handleOpenCard} />
+      ) : (
+        <div className="property-grid">
+          {filtered.map((l) => (
+            <PropertyCard
+              key={l.id}
+              listing={l}
+              saved={favorites.includes(l.id)}
+              compared={compareIds.includes(l.id)}
+              onCompare={() => onToggleCompare(l)}
+              onStudio={kind === 'plot' ? () => onStudio(l) : undefined}
+              onSave={() => onSave(l)}
+              onOpen={() => handleOpenCard(l)}
+            />
+          ))}
+        </div>
+      )}
+
+      {!filtered.length && (
+        <Empty
+          icon={<Search />}
+          title="No Properties Found"
+          text="Try adjusting your budget, location, or filters."
+          label="Reset filters"
+          action={handleReset}
+        />
+      )}
+
+      <div className="notice space-top">
+        <Info size={16} /> Marketplace availability does not establish planning permission or title. Check site details separately in Building Studio.
+      </div>
+    </section>
+  );
+}
 function Development({ data, onOpen }: { data: Listing[]; onOpen: (l: Listing) => void }) { const [perspective, setPerspective] = useState(true); return <div className="development"><div className="section-heading"><h3>Sample development layout</h3><button className="button secondary" onClick={() => setPerspective(!perspective)}>{perspective ? '2D layout' : '3D perspective'}</button></div><p className="muted">Illustrative grouped samples, not an approved development plan. Select a plot to inspect its details.</p>{perspective ? <DevelopmentScene data={data} onOpen={onOpen} /> : <div className="development-stage"><div className={perspective ? 'development-board perspective' : 'development-board'}><span className="north">↑ N</span><div className="plot-tiles">{data.map((l, i) => <button key={l.id} onClick={() => onOpen(l)} className={`plot-tile ${l.status.toLowerCase()}`}><b>{l.name.split(' · ')[0]}</b><span>{l.area} sq ft</span><small>{l.status}</small></button>)}</div><div className="development-road">ACCESS ROAD</div><div className="development-green"><Leaf size={20} /> Illustrative landscaped open space</div></div></div>}<div className="development-list">{data.map(l => <button key={l.id} onClick={() => onOpen(l)}><b>{l.name}</b><span>{l.status}</span><ArrowUpRight size={16} /></button>)}</div></div> }
-function Studio({ site, setSite, design, setDesign, config, setConfig, interiorSavedCost, liveRateOverrides, scheduleInput, result: r, onResetAll, onSave, onVisit, onExport, onSchedule, onOpenInteriorPage, tell }: { site: Site; setSite: (s: Site) => void; design: Design; setDesign: (d: Design) => void; config: StudioConfig; setConfig: (c: StudioConfig) => void; interiorSavedCost?: number; liveRateOverrides?: StudioLiveRateOverrides; scheduleInput: ScheduleInput; result: Feasibility; onResetAll: () => void; onSave: () => void; onVisit: () => void; onExport: () => void; onSchedule: (s: ScheduleInput) => void; onOpenInteriorPage: () => void; tell: (s: string) => void }) {
+function Studio({ interiorRooms, site, setSite, design, setDesign, config, setConfig, interiorSavedCost, liveRateOverrides, scheduleInput, result: r, onResetAll, onSave, onVisit, onExport, onSchedule, onOpenInteriorPage, tell }: { interiorRooms: Record<string, RoomInteriorConfig>; site: Site; setSite: (s: Site) => void; design: Design; setDesign: (d: Design) => void; config: StudioConfig; setConfig: (c: StudioConfig) => void; interiorSavedCost?: number; liveRateOverrides?: StudioLiveRateOverrides; scheduleInput: ScheduleInput; result: Feasibility; onResetAll: () => void; onSave: () => void; onVisit: () => void; onExport: () => void; onSchedule: (s: ScheduleInput) => void; onOpenInteriorPage: () => void; tell: (s: string) => void }) {
   const [view, setView] = useState<'3d' | '2d' | 'top'>('3d'), [tab, setTab] = useState('design'), [compare, setCompare] = useState(false), [question, setQuestion] = useState('Why is this front setback required?'), [answer, setAnswer] = useState(''), [busy, setBusy] = useState(false);
+  const [walking, setWalking] = useState(false), [autoWalk, setAutoWalk] = useState(false), [walkPct, setWalkPct] = useState(0), [walkJumpTarget, setWalkJumpTarget] = useState<{ progress: number; token: number } | null>(null), [redesignAngleOffset, setRedesignAngleOffset] = useState(0);
   const [preset3d, setPreset3d] = useState<CameraViewPreset>('perspective'), [floorFilter, setFloorFilter] = useState<number | 'all'>('all'), [exploded, setExploded] = useState(false), [cutaway, setCutaway] = useState(false), [nightMode, setNightMode] = useState(false), [fullscreen3d, setFullscreen3d] = useState(false), [camResetToken, setCamResetToken] = useState(0), [active2dFloor, setActive2dFloor] = useState(0);
   const other = design.style === 'courtyard' ? concepts[1] : concepts[0]; const g = geometry(r, design), fitStatus = fit(r, design);
   const budgetReport = calculateConstructionBudget(config, site, design, interiorSavedCost, liveRateOverrides);
@@ -604,9 +851,76 @@ function Studio({ site, setSite, design, setDesign, config, setConfig, interiorS
   const planCheck = generateSynchronizedFloorPlan(config, active2dFloor, gWFt, gDFt);
   async function ask() { setBusy(true); try { const res = await fetch('/api/assistant', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, site, design }) }); const data = await res.json(); setAnswer(data.answer || data.error) } catch { setAnswer('Assistant is unavailable. Open Why This Result? for the calculation and citations.') } finally { setBusy(false) } }
   const formatCrL = (n: number) => n >= 10000000 ? `₹${(n / 10000000).toFixed(2)} Cr` : `₹${(n / 100000).toFixed(1)} L`;
-  const handleGenerate = () => { setFloorFilter('all'); setExploded(false); setCutaway(false); setCamResetToken(t => t + 1); tell(`Generated ${config.architecturalStyle} ${config.buildingType} design across ${config.floors.count} floor(s).`) };
+
+
+  const handleGenerate = () => { setWalking(false); setAutoWalk(false); setFloorFilter('all'); setExploded(false); setCutaway(false); setCamResetToken(t => t + 1); tell(`Generated ${config.architecturalStyle} ${config.buildingType} design across ${config.floors.count} floor(s).`) };
   const handleUpdate = () => { setCamResetToken(t => t + 1); tell('Updated 2D plan, 3D model, budget & timeline.') };
-  const handleReset = () => { setSite({ ...sampleSite }); setDesign(concepts[0]); setConfig(createInitialStudioConfig({ ...sampleSite }, concepts[0])); onResetAll(); tell('Reset Building Studio requirements to defaults.') };
+
+  const handleReset = () => { setWalking(false); setAutoWalk(false); setRedesignAngleOffset(0); setSite({ ...sampleSite }); setDesign(concepts[0]); setConfig(createInitialStudioConfig({ ...sampleSite }, concepts[0])); onResetAll(); tell('Reset Building Studio requirements to defaults.') };
+  const handleRotate90 = () => {
+    const nextRot = ((design.rotation + 90) % 360) as Design['rotation'];
+    setDesign({ ...design, rotation: nextRot });
+    tell(`Rotated building to ${nextRot}° orientation.`);
+  };
+  const handleRedesign = () => {
+    const next = generateFilterAwareRedesign(site, design, config);
+    setWalking(false);
+    setAutoWalk(false);
+    setView('3d');
+    setPreset3d('perspective');
+    setRedesignAngleOffset(n => n + 1);
+    setDesign(next.design);
+    setConfig(next.config);
+    tell(`Redesigned (${next.variantIndex + 1}/${REDESIGN_VARIANT_LABELS.length}): ${next.variantLabel} · ${next.config.architecturalStyle} · ${next.design.floors} flr · ${next.design.bedrooms} BHK.`);
+  };
+  const toggleWalkthrough = () => {
+    const next = !walking;
+    setWalking(next);
+    setAutoWalk(false);
+    if (next) {
+      setView('3d');
+      setWalkPct(0);
+      setWalkJumpTarget(null);
+      tell('Walkthrough active — scroll inside the 3D view to walk through the home, or drag to look around.');
+    }
+  };
+  const selectPreset3d = (p: CameraViewPreset) => {
+    setWalking(false);
+    setAutoWalk(false);
+    setView(p === 'top' ? 'top' : '3d');
+    setPreset3d(p);
+    if (p === 'perspective') setRedesignAngleOffset(0);
+    setCamResetToken(t => t + 1);
+  };
+  const walkStops = (design.floors >= 2
+    ? [
+        { label: 'Entrance', pct: 0 },
+        { label: 'Living Lounge', pct: 34 },
+        { label: 'Kitchen', pct: 48 },
+        { label: 'Master Suite', pct: 62 },
+        { label: '1st Floor', pct: 80 },
+        { label: 'Garden', pct: 98 },
+      ]
+    : [
+        { label: 'Entrance', pct: 0 },
+        { label: 'Living Lounge', pct: 36 },
+        { label: 'Kitchen', pct: 52 },
+        { label: 'Master Suite', pct: 68 },
+        { label: 'Garden', pct: 98 },
+      ]) as ReadonlyArray<{ label: string; pct: number }>;
+  const activeWalkZone =
+    walkPct < 20
+      ? 'Entrance & Garden'
+      : walkPct < 42
+        ? 'Foyer & Living Lounge'
+        : walkPct < 56
+          ? 'Dining & Modular Kitchen'
+          : walkPct < 72
+            ? 'Master Bedroom Suite'
+            : design.floors >= 2 && walkPct < 90
+              ? '1st Floor Suite & Balcony'
+              : 'Garden & Outdoor Overlook';
+  const currentVariantLabel = REDESIGN_VARIANT_LABELS[(design.facadeVariant ?? 0) % REDESIGN_VARIANT_LABELS.length];
   return <section className="studio-page"><div className="studio-heading"><div><h1>Building Studio<span className="tag">TELANGANA</span></h1><p>Configure site &amp; requirements, explore synchronized 2D/3D designs, estimate construction cost &amp; schedule.</p></div><div className="inline"><button className="button secondary" onClick={onExport}><Download size={16} /> Export report</button><button className="button primary" onClick={onSave}><Bookmark size={16} /> Save concept</button></div></div>
   <div className="-mx-4 mb-6 sm:-mx-6 lg:-mx-8">
     <SecondaryNavBar
@@ -631,8 +945,110 @@ function Studio({ site, setSite, design, setDesign, config, setConfig, interiorS
   </div>
   {tab === 'design' ? (
     <div className="studio-grid"><StudioRequirementsSidebar sectionScope="all" site={site} onSiteChange={setSite} design={design} onDesignChange={setDesign} config={config} onConfigChange={setConfig} result={r} budgetReport={budgetReport} capacityWarning={planCheck.capacityWarning} onGenerateBuilding={handleGenerate} onUpdateDesign={handleUpdate} onResetRequirements={handleReset} onSaveToProjects={onSave} onOpenInteriorStudio={onOpenInteriorPage} />
-    <div className="studio-main"><div className="preview-toolbar"><div className="segmented"><button className={view !== '2d' ? 'selected' : ''} onClick={() => { setView('3d'); setPreset3d('perspective') }}><Box size={15} /> 3D Studio</button><button className={view === '2d' ? 'selected' : ''} onClick={() => setView('2d')}><Grid2X2 size={15} /> 2D Plan</button></div><div className="inline flex-wrap"><span className={`fit-badge ${fitStatus.startsWith('Exceeds') ? 'warning' : fitStatus.startsWith('Needs') ? 'pending' : ''}`}><span className="status-dot" />{fitStatus}</span><button className="icon-button" title="Top-down view" onClick={() => { const next = view === 'top' ? '3d' : 'top'; setView(next); setPreset3d(next === 'top' ? 'top' : 'perspective') }}><Compass size={18} /></button></div></div>{view !== '2d' && <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-[#E6DEC8] bg-white px-2.5 py-1.5 text-[11px]"><div className="flex flex-wrap items-center gap-1">{(['perspective', 'front', 'rear', 'left', 'right', 'top'] as CameraViewPreset[]).map(p => <button key={p} type="button" onClick={() => { setPreset3d(p); setCamResetToken(t => t + 1) }} className={`rounded-md px-2 py-0.5 font-semibold capitalize transition ${preset3d === p ? 'bg-[#926C15] text-white' : 'bg-[#FFFFFF] text-[#1C1710] hover:bg-[#E6DEC8]'}`}>{p}</button>)}</div><div className="flex flex-wrap items-center gap-1"><select aria-label="3D Floor focus" value={String(floorFilter)} onChange={e => setFloorFilter(e.target.value === 'all' ? 'all' : +e.target.value)} className="!m-0 !h-7 !px-2 !py-0 text-[11px]"><option value="all">All floors</option>{Array.from({ length: config.floors.count }, (_, i) => <option key={i} value={i}>{i === 0 ? 'Ground' : `Floor ${i}`}</option>)}</select><button type="button" onClick={() => setExploded(e => !e)} className={`rounded-md px-2 py-0.5 font-semibold ${exploded ? 'bg-[#926C15] text-white' : 'border border-[#E6DEC8] bg-white text-[#1C1710]'}`}>Exploded</button><button type="button" onClick={() => setCutaway(c => !c)} className={`rounded-md px-2 py-0.5 font-semibold ${cutaway ? 'bg-[#926C15] text-white' : 'border border-[#E6DEC8] bg-white text-[#1C1710]'}`}>Cutaway</button><button type="button" onClick={() => setNightMode(n => !n)} className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold ${nightMode ? 'bg-[#926C15] text-white' : 'border border-[#E6DEC8] bg-white text-[#1C1710]'}`}>{nightMode ? <Moon size={11} /> : <Sun size={11} />}{nightMode ? 'Night' : 'Day'}</button><button type="button" aria-label="Reset 3D camera" onClick={() => { setPreset3d('perspective'); setFloorFilter('all'); setExploded(false); setCutaway(false); setCamResetToken(t => t + 1) }} className="rounded-md border border-[#E6DEC8] bg-white px-2 py-0.5 font-semibold text-[#6B5E48] hover:text-[#926C15]">Reset</button><button type="button" aria-label="Fullscreen 3D studio" onClick={() => setFullscreen3d(f => !f)} className="rounded-md border border-[#E6DEC8] bg-white px-1.5 py-0.5 text-[#1C1710]"><Expand size={12} /></button></div></div>}<div className={fullscreen3d ? 'fixed inset-0 z-50 bg-[#FFFFFF] p-4 flex flex-col' : view === '2d' ? 'studio-preview plan-preview' : 'studio-preview'}>{fullscreen3d && <button type="button" onClick={() => setFullscreen3d(false)} className="mb-2 self-end rounded-lg bg-[#926C15] px-3 py-1 text-xs font-bold text-white">Exit Fullscreen</button>}{view === '2d' ? <PlotPlan result={r} design={design} frontage={site.frontage} config={config} interactive selectedFloorIndex={active2dFloor} onSelectFloor={setActive2dFloor} onRoomResize={(roomId, wFt, dFt) => setConfig({ ...config, rooms: config.rooms.map(rm => rm.id === roomId ? { ...rm, widthFt: wFt, depthFt: dFt } : rm) })} /> : <Scene key={`${view}-${site.frontage}`} result={r} design={design} top={view === 'top'} frontage={site.frontage} config={config} viewPreset={preset3d} floorFilter={floorFilter} exploded={exploded} interiorCutaway={cutaway} nightMode={nightMode} cameraResetToken={camResetToken} />}{!fullscreen3d && <div className="preview-overlay"><span className="tag">{site.sample ? 'SAMPLE PLOT · NOT A VERIFIED PARCEL' : 'UNVERIFIED SITE'}</span><small>{site.width.toFixed(1)} × {site.depth.toFixed(1)} {site.unit} · {config.architecturalStyle} · {config.floors.count} flr</small></div>}{view !== '2d' && !fullscreen3d && <span className="preview-bottom">Drag to orbit · Scroll to zoom · {config.buildingType}</span>}</div><div className="metrics"><div><span>Buildable footprint</span><strong>{r.footprint?.toFixed(1) ?? '—'} <small>m²</small></strong></div><div><span>Front setback</span><strong>{r.front ?? '—'} <small>m</small></strong></div><div><span>Side / rear setback</span><strong>{r.side ?? '—'} <small>m</small></strong></div><div><span>Concept built-up area</span><strong>{g.builtUp.toFixed(0)} <small>m²</small></strong></div><div><span>Indicative est. budget</span><strong>{formatCrL(budgetReport.totalEstimatedBudgetInr)}</strong></div></div>
-      <div className="design-panel"><div className="section-heading"><div><h3>House concepts</h3><BriefControl design={design} onDesign={setDesign} /></div><button className="text-button" onClick={() => setCompare(!compare)}><Layers size={16} />{compare ? 'Hide comparison' : 'Compare designs'}</button></div><div className="concept-options">{concepts.map(c => <button className={design.style === c.style ? 'concept-option selected' : 'concept-option'} key={c.name} onClick={() => { setDesign(c); setConfig({ ...config, floors: { ...config.floors, count: c.floors }, rooms: createDefaultRooms(c.floors, c.bedrooms) }) }}><span className="concept-icon"><House size={29} strokeWidth={1.2} /></span><span><b>{c.name}</b><small>{c.bedrooms} bedrooms · {c.width} × {c.depth} m</small></span>{design.style === c.style ? <Check size={18} /> : <ArrowUpRight size={18} />}</button>)}</div><div className="form-grid design-controls"><label>Bedrooms<select value={design.bedrooms} onChange={e => { const b = +e.target.value; setDesign({ ...design, bedrooms: b }); setConfig({ ...config, rooms: createDefaultRooms(config.floors.count, b) }) }}>{[2, 3, 4, 5].map(n => <option key={n}>{n}</option>)}</select></label><label>Residential floors<select value={design.floors} onChange={e => { const fl = +e.target.value; setDesign({ ...design, floors: fl }); setConfig({ ...config, floors: { ...config.floors, count: fl }, rooms: createDefaultRooms(fl, design.bedrooms) }) }}>{[1, 2, 3, 4].map(n => <option key={n}>{n}</option>)}</select></label><label>Concept width (m)<input type="number" min="3" max="20" step=".1" value={design.width} onChange={e => setDesign({ ...design, width: Math.min(20, Math.max(3, +e.target.value)) })} /></label><label>Concept depth (m)<input type="number" min="3" max="25" step=".1" value={design.depth} onChange={e => setDesign({ ...design, depth: Math.min(25, Math.max(3, +e.target.value)) })} /></label><label>Move left / right (m)<input type="range" min="-3" max="3" step=".1" value={design.x} onChange={e => setDesign({ ...design, x: +e.target.value })} /><small>{design.x.toFixed(1)} m from centre</small></label><label>Move rear / front (m)<input type="range" min="-3" max="3" step=".1" value={design.y} onChange={e => setDesign({ ...design, y: +e.target.value })} /><small>{design.y.toFixed(1)} m from centre</small></label></div><div className="design-actions"><label className="check-label"><input type="checkbox" checked={design.stilt} onChange={e => { setDesign({ ...design, stilt: e.target.checked }); setConfig({ ...config, floors: { ...config.floors, stiltParking: e.target.checked } }) }} /> Include stilt parking concept</label><button className="button secondary" onClick={() => setDesign({ ...design, rotation: design.rotation === 0 ? 90 : 0 })}><RotateCw size={15} /> Rotate 90°</button></div><p className="field-help">Bedroom count is a design brief, synced with Floor &amp; Room requirements. Stilt adds 2.7 m; storeys use 3.1 m each plus 0.9 m roof allowance.</p>{compare && <div className="compare-designs">{[design, other].map((c, i) => <div key={i}><PlotPlan result={calculate(site, undefined, geometry(r, c).height)} design={c} frontage={site.frontage} /><b>{c.name}</b><p>{fit(calculate(site, undefined, geometry(r, c).height), c)}</p><small>{geometry(r, c).height.toFixed(1)} m concept height · {geometry(r, c).builtUp.toFixed(0)} m² built-up</small></div>)}</div>}<div className="studio-cta"><button className="button primary" onClick={() => setTab('timeline')}><Clock3 size={17} /> Estimate Construction Time</button><button className="text-button" onClick={onVisit}>Request a site visit <ArrowUpRight size={17} /></button></div></div>
+    <div className="studio-main"><div className={fullscreen3d ? "fixed inset-0 z-50 flex flex-col bg-white p-3" : ""}><div className="preview-toolbar"><div className="segmented"><button className={view !== '2d' ? 'selected' : ''} onClick={() => selectPreset3d('perspective')}><Box size={15} /> 3D Studio</button><button className={view === '2d' ? 'selected' : ''} onClick={() => { setWalking(false); setAutoWalk(false); setView('2d') }}><Grid2X2 size={15} /> 2D Plan</button></div><div className="inline flex-wrap"><span className={`fit-badge ${fitStatus.startsWith('Exceeds') ? 'warning' : fitStatus.startsWith('Needs') ? 'pending' : ''}`}><span className="status-dot" />{fitStatus}</span><button className={`icon-button ${view !== '2d' && preset3d === 'top' && !walking ? 'bg-[#926C15]/15 text-[#926C15]' : ''}`} title="Top-down view" onClick={() => selectPreset3d(preset3d === 'top' && !walking ? 'perspective' : 'top')}><Compass size={18} /></button></div></div>{view !== '2d' && <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-[#E6DEC8] bg-white px-2.5 py-1.5 text-[11px]"><div className="flex flex-wrap items-center gap-1" role="group" aria-label="3D camera views">{(['perspective', 'front', 'rear', 'left', 'right', 'top'] as CameraViewPreset[]).map(p => <button key={p} type="button" aria-pressed={!walking && preset3d === p} onClick={() => selectPreset3d(p)} className={`rounded-md px-2.5 py-1 font-semibold capitalize transition ${!walking && preset3d === p ? 'bg-[#926C15] text-white shadow-xs' : 'bg-[#FFFFFF] text-[#1C1710] hover:bg-[#E6DEC8]/60'}`}>{p}</button>)}</div><div className="flex flex-wrap items-center gap-1"><select disabled={walking} aria-label="3D Floor focus" value={String(floorFilter)} onChange={e => setFloorFilter(e.target.value === 'all' ? 'all' : +e.target.value)} className="!m-0 !h-7 !px-2 !py-0 text-[11px]"><option value="all">All floors</option>{Array.from({ length: config.floors.count }, (_, i) => <option key={i} value={i}>{i === 0 ? 'Ground' : `Floor ${i}`}</option>)}</select><button type="button" disabled={walking} onClick={() => setExploded(e => !e)} className={`rounded-md px-2 py-1 font-semibold ${exploded ? 'bg-[#926C15] text-white' : 'border border-[#E6DEC8] bg-white text-[#1C1710]'}`}>Exploded</button><button type="button" disabled={walking} onClick={() => setCutaway(c => !c)} className={`rounded-md px-2 py-1 font-semibold ${cutaway ? 'bg-[#926C15] text-white' : 'border border-[#E6DEC8] bg-white text-[#1C1710]'}`}>Cutaway</button><button type="button" onClick={() => setNightMode(n => !n)} className={`inline-flex items-center gap-1 rounded-md px-2 py-1 font-semibold ${nightMode ? 'bg-[#926C15] text-white' : 'border border-[#E6DEC8] bg-white text-[#1C1710]'}`}>{nightMode ? <Moon size={11} /> : <Sun size={11} />}{nightMode ? 'Night' : 'Day'}</button>
+
+
+<button type="button" aria-label="Reset 3D camera" onClick={() => { setView('3d'); setWalking(false); setAutoWalk(false); setRedesignAngleOffset(0); setPreset3d('perspective'); setFloorFilter('all'); setExploded(false); setCutaway(false); setCamResetToken(t => t + 1) }} className="rounded-md border border-[#E6DEC8] bg-white px-2 py-1 font-semibold text-[#6B5E48] hover:text-[#926C15]">Reset</button><button type="button" aria-label="Fullscreen 3D studio" onClick={() => setFullscreen3d(f => !f)} className="rounded-md border border-[#E6DEC8] bg-white px-1.5 py-1 text-[#1C1710]"><Expand size={12} /></button></div></div>}<div className={fullscreen3d ? 'relative min-h-0 flex-1 overflow-hidden rounded-2xl border border-[#E6DEC8]' : view === '2d' ? 'studio-preview plan-preview' : 'studio-preview'} onWheelCapture={() => { if (walking && autoWalk) setAutoWalk(false); }}>{view === '2d' ? <PlotPlan result={r} design={design} frontage={site.frontage} config={config} interactive selectedFloorIndex={active2dFloor} onSelectFloor={setActive2dFloor} onRoomResize={(roomId, wFt, dFt) => setConfig({ ...config, rooms: config.rooms.map(rm => rm.id === roomId ? { ...rm, widthFt: wFt, depthFt: dFt } : rm) })} /> : <Scene key={site.frontage} result={r} design={design} top={preset3d === 'top'} frontage={site.frontage} config={config} viewPreset={preset3d} walking={walking} autoWalk={autoWalk} walkJumpTarget={walkJumpTarget} onWalkProgress={setWalkPct} redesignAngleOffset={redesignAngleOffset} interiorRooms={interiorRooms} floorFilter={walking ? 'all' : floorFilter} exploded={!walking && exploded} interiorCutaway={!walking && cutaway} nightMode={nightMode} cameraResetToken={camResetToken} />}{!fullscreen3d && !walking && <div className="preview-overlay !top-auto !bottom-9 !left-3 max-w-[60%]"><span className="tag">{site.sample ? 'SAMPLE PLOT · NOT A VERIFIED PARCEL' : 'UNVERIFIED SITE'}</span><small>{site.width.toFixed(1)} × {site.depth.toFixed(1)} {site.unit} · {config.architecturalStyle} · {config.floors.count} flr{view !== '2d' ? ` · ${currentVariantLabel}` : ''}</small></div>}{view !== '2d' && (
+      <div className="pointer-events-auto absolute right-3 top-3 z-10 flex flex-wrap items-center justify-end gap-1.5">
+        <button
+          type="button"
+          onClick={handleRotate90}
+          title="Rotate building 90° right on the 3D view"
+          className="inline-flex items-center gap-1 rounded-xl border border-[#E6DEC8] bg-white/95 px-2.5 py-1.5 text-[11px] font-bold text-[#1C1710] shadow-sm backdrop-blur-sm transition hover:border-[#926C15] hover:text-[#926C15]"
+        >
+          <RotateCw size={12} className="text-[#926C15]" />
+          <span>Rotate 90°</span>
+          <span className="rounded bg-[#926C15]/12 px-1 py-0.5 text-[10px] font-bold text-[#926C15]">{design.rotation}°</span>
+        </button>
+        <button
+          type="button"
+          onClick={handleRedesign}
+          title="Generate a fresh filter-matched architectural perspective & facade composition"
+          className="inline-flex items-center gap-1 rounded-xl border border-[#E6DEC8] bg-white/95 px-2.5 py-1.5 text-[11px] font-bold text-[#1C1710] shadow-sm backdrop-blur-sm transition hover:border-[#926C15] hover:text-[#926C15]"
+        >
+          <Sparkles size={12} className="text-[#926C15]" />
+          <span>Redesign</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={walking}
+          onClick={toggleWalkthrough}
+          title="Enter first-person 3D walkthrough and scroll to walk inside"
+          className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold shadow-sm backdrop-blur-sm transition ${
+            walking
+              ? 'border border-[#76550F] bg-[#926C15] text-white hover:bg-[#76550F]'
+              : 'border border-[#926C15]/55 bg-white/95 text-[#926C15] hover:bg-[#926C15] hover:text-white'
+          }`}
+        >
+          <Footprints size={12} />
+          <span>{walking ? 'Exit Walkthrough' : 'Walkthrough'}</span>
+        </button>
+        {fullscreen3d && (
+          <button
+            type="button"
+            onClick={() => setFullscreen3d(false)}
+            className="inline-flex items-center gap-1 rounded-xl border border-[#E6DEC8] bg-white/95 px-2.5 py-1.5 text-[11px] font-bold text-[#1C1710] shadow-sm backdrop-blur-sm hover:border-[#926C15]"
+          >
+            <X size={12} /> Exit Fullscreen
+          </button>
+        )}
+      </div>
+    )}{view !== '2d' && walking && (
+      <div className="pointer-events-auto absolute inset-x-3 bottom-2.5 z-10 mx-auto max-w-xl rounded-xl border border-[#E6DEC8] bg-white/90 px-3 py-2 shadow-md backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#926C15] px-2 py-0.5 text-[10px] font-bold text-white">
+              <Footprints size={10} /> {activeWalkZone}
+            </span>
+            <span className="hidden font-medium text-[#6B5E48] sm:inline">
+              Scroll to walk · Drag to look 360°
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {walkStops.map(stop => {
+              const isActiveStop = Math.abs(walkPct - stop.pct) <= 14;
+              return (
+                <button
+                  key={stop.label}
+                  type="button"
+                  onClick={() => {
+                    setAutoWalk(false);
+                    setWalkJumpTarget(prev => ({ progress: stop.pct / 100, token: (prev?.token ?? 0) + 1 }));
+                  }}
+                  className={`rounded-md px-2 py-0.5 text-[10px] font-semibold transition ${
+                    isActiveStop
+                      ? 'bg-[#926C15]/15 font-bold text-[#926C15]'
+                      : 'text-[#6B5E48] hover:bg-[#E6DEC8]/50 hover:text-[#1C1710]'
+                  }`}
+                >
+                  {stop.label}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setAutoWalk(a => !a)}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
+                autoWalk
+                  ? 'bg-[#926C15] text-white'
+                  : 'border border-[#E6DEC8] bg-white text-[#1C1710] hover:border-[#926C15]'
+              }`}
+            >
+              {autoWalk ? <Pause size={10} /> : <Play size={10} />}
+              {autoWalk ? 'Pause' : 'Auto'}
+            </button>
+            <span className="w-7 text-right font-mono text-[10px] font-bold text-[#926C15]">{walkPct}%</span>
+          </div>
+        </div>
+        <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[#E6DEC8]/70">
+          <div
+            className="h-full rounded-full bg-[#926C15] transition-all duration-150"
+            style={{ width: `${Math.max(4, walkPct)}%` }}
+          />
+        </div>
+      </div>
+    )}{view !== '2d' && !walking && !fullscreen3d && <span className="preview-bottom">Drag to orbit · Scroll to zoom · {config.buildingType}</span>}</div></div><div className="metrics"><div><span>Buildable footprint</span><strong>{r.footprint?.toFixed(1) ?? '—'} <small>m²</small></strong></div><div><span>Front setback</span><strong>{r.front ?? '—'} <small>m</small></strong></div><div><span>Side / rear setback</span><strong>{r.side ?? '—'} <small>m</small></strong></div><div><span>Concept built-up area</span><strong>{g.builtUp.toFixed(0)} <small>m²</small></strong></div><div><span>Indicative est. budget</span><strong>{formatCrL(budgetReport.totalEstimatedBudgetInr)}</strong></div></div>
+      <div className="design-panel"><div className="section-heading"><div><h3>House concepts</h3><BriefControl design={design} onDesign={setDesign} /></div><button className="text-button" onClick={() => setCompare(!compare)}><Layers size={16} />{compare ? 'Hide comparison' : 'Compare designs'}</button></div><div className="concept-options">{concepts.map(c => <button className={design.style === c.style ? 'concept-option selected' : 'concept-option'} key={c.name} onClick={() => { setDesign(c); setConfig({ ...config, floors: { ...config.floors, count: c.floors }, rooms: createDefaultRooms(c.floors, c.bedrooms) }) }}><span className="concept-icon"><House size={29} strokeWidth={1.2} /></span><span><b>{c.name}</b><small>{c.bedrooms} bedrooms · {c.width} × {c.depth} m</small></span>{design.style === c.style ? <Check size={18} /> : <ArrowUpRight size={18} />}</button>)}</div><div className="form-grid design-controls"><label>Bedrooms<select value={design.bedrooms} onChange={e => { const b = +e.target.value; setDesign({ ...design, bedrooms: b }); setConfig({ ...config, rooms: createDefaultRooms(config.floors.count, b) }) }}>{[2, 3, 4, 5].map(n => <option key={n}>{n}</option>)}</select></label><label>Residential floors<select value={design.floors} onChange={e => { const fl = +e.target.value; setDesign({ ...design, floors: fl }); setConfig({ ...config, floors: { ...config.floors, count: fl }, rooms: createDefaultRooms(fl, design.bedrooms) }) }}>{[1, 2, 3, 4].map(n => <option key={n}>{n}</option>)}</select></label><label>Concept width (m)<input type="number" min="3" max="20" step=".1" value={design.width} onChange={e => setDesign({ ...design, width: Math.min(20, Math.max(3, +e.target.value)) })} /></label><label>Concept depth (m)<input type="number" min="3" max="25" step=".1" value={design.depth} onChange={e => setDesign({ ...design, depth: Math.min(25, Math.max(3, +e.target.value)) })} /></label><label>Move left / right (m)<input type="range" min="-3" max="3" step=".1" value={design.x} onChange={e => setDesign({ ...design, x: +e.target.value })} /><small>{design.x.toFixed(1)} m from centre</small></label><label>Move rear / front (m)<input type="range" min="-3" max="3" step=".1" value={design.y} onChange={e => setDesign({ ...design, y: +e.target.value })} /><small>{design.y.toFixed(1)} m from centre</small></label></div><div className="design-actions"><label className="check-label"><input type="checkbox" checked={design.stilt} onChange={e => { const checked = e.target.checked; setDesign({ ...design, stilt: checked }); setConfig({ ...config, floors: { ...config.floors, stiltParking: checked }, outdoor: { ...config.outdoor, carParking: checked } }) }} /> Include stilt parking concept</label></div><p className="field-help">Bedroom count is a design brief, synced with Floor &amp; Room requirements. Stilt adds 2.7 m; storeys use 3.1 m each plus 0.9 m roof allowance.</p>{compare && <div className="compare-designs">{[design, other].map((c, i) => <div key={i}><PlotPlan result={calculate(site, undefined, geometry(r, c).height)} design={c} frontage={site.frontage} /><b>{c.name}</b><p>{fit(calculate(site, undefined, geometry(r, c).height), c)}</p><small>{geometry(r, c).height.toFixed(1)} m concept height · {geometry(r, c).builtUp.toFixed(0)} m² built-up</small></div>)}</div>}<div className="studio-cta"><button className="button primary" onClick={() => setTab('timeline')}><Clock3 size={17} /> Estimate Construction Time</button><button className="text-button" onClick={onVisit}>Request a site visit <ArrowUpRight size={17} /></button></div></div>
     </div></div>
   ) : (
     <div className="mx-auto max-w-[1400px]">

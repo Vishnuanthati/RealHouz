@@ -1,0 +1,36 @@
+Interior Design Studio assets
+
+GlamVelvetSofa © 2021 Wayfair, LLC. Model by Eric Chadwick.
+https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/GlamVelvetSofa
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+The studio adjusts scale, upholstery and frame colors, roughness and sheen, and uses room lighting.
+
+Sheen Wood Leather Sofa improvements © 2024 Darmstadt Graphics Group GmbH, by Eric Chadwick.
+Original model by Fran Calvente (2021), CC0.
+https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenWoodLeatherSofa
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Textures have been resized for the web. The studio adjusts dimensions, tint and cushion visibility.
+
+SheenChair © 2020 Wayfair, LLC. Model by Eric Chadwick. CC0.
+https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenChair
+Textures have been resized for the web. The studio adjusts dimensions and colors.
+
+Poly Haven assets, CC0
+https://polyhaven.com/license
+https://polyhaven.com/a/brown_photostudio_02
+https://polyhaven.com/a/marble_01
+https://polyhaven.com/a/oak_veneer_01
+https://polyhaven.com/a/potted_plant_01
+The stone and wood scans have been neutralized for tinting and adapted into tiled surfaces.
+
+Framed landscape: La Cervara, the Roman Campagna, Jean-Baptiste-Camille Corot.
+The Cleveland Museum of Art, accession 1963.91. Open Access, CC0.
+https://www.clevelandart.org/art/1963.91
+
+Building Studio garden panorama, ground and shrubs by Poly Haven (CC0).
+https://polyhaven.com/a/residential_garden
+https://polyhaven.com/a/aerial_grass_rock
+https://polyhaven.com/a/shrub_02
+https://polyhaven.com/a/red_brick_03

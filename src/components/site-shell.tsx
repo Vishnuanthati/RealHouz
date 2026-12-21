@@ -526,7 +526,7 @@ function SiteNavbar({
 
   function handleProtectedRouteClick(e: React.MouseEvent, href: string, tabId: string) {
     closeAllMenus();
-    if (!user) {
+    if (tabId !== 'sell' && href !== '/sell' && !user) {
       e.preventDefault();
       openAuth({
         targetHref: href,
@@ -539,8 +539,19 @@ function SiteNavbar({
 
   function handleStudioTabClick(tabId: string) {
     closeAllMenus();
+    if (tabId !== 'sell' && tabId !== 'home' && tabId !== 'auth' && !user) {
+      openAuth({
+        targetHref: `/${tabId}`,
+        promptNote: 'Sign in as a User, Seller, or Admin before continuing.',
+      });
+      return;
+    }
     setOptimisticTab(tabId);
-    studioNavigatorRef.current?.(tabId);
+    if (studioNavigatorRef.current) {
+      studioNavigatorRef.current(tabId);
+    } else {
+      window.location.assign(tabId === 'home' ? '/' : `/${tabId}`);
+    }
   }
 
   function handleHomeTriggerKeyDown(e: React.KeyboardEvent<HTMLElement>) {

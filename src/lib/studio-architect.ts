@@ -126,7 +126,16 @@ export interface StudioConfig {
   architecturalStyle: ArchitecturalStyle;
   exterior: {
     wallColor: string;
-    material: 'Stucco Plaster' | 'Exposed Brick' | 'Stone Cladding' | 'Timber Louvers' | 'Architectural Concrete';
+    material:
+      | 'Stucco Plaster'
+      | 'Exposed Brick'
+      | 'Stone Cladding'
+      | 'Timber Louvers'
+      | 'Architectural Concrete'
+      | 'Terracotta Cladding'
+      | 'Travertine Marble'
+      | 'Slate & Wood'
+      | 'ACP & Glass Facade';
     facadeDesign: 'Clean Linear Cantilever' | 'Courtyard & Jali' | 'Colonnade Porch' | 'Stepped Balconies';
     roofType: 'Flat Parapet' | 'Sloped Mangalore Tile' | 'Pergola Terrace' | 'Courtyard Overhang';
     roofColor: string;
@@ -1086,5 +1095,113 @@ export function calculateConstructionTimeline11(
     startDate: scheduleInput.start,
     completionDate,
     stages,
+  };
+}
+
+export const REDESIGN_VARIANT_LABELS = [
+  'Cantilevered Portal Pavilion',
+  'Mirrored Courtyard Wing',
+  'Stepped Veranda Terrace',
+  'Twin-Bay Grand Portico',
+  'Floating Upper Plinth',
+  'Biophilic Split-Volume Loggia',
+] as const;
+
+export function generateFilterAwareRedesign(
+  site: Site,
+  design: Design,
+  config: StudioConfig,
+): {
+  design: Design;
+  config: StudioConfig;
+  variantIndex: number;
+  variantLabel: string;
+} {
+  const nextVariant = ((design.facadeVariant ?? 0) + 1) % REDESIGN_VARIANT_LABELS.length;
+  const archStyle = config.architecturalStyle;
+  const preset = ARCHITECTURAL_STYLE_PRESETS[archStyle];
+  const isHeritage = [
+    'Traditional Indian',
+    'South Indian traditional',
+    'Colonial',
+    'Mediterranean',
+  ].includes(archStyle);
+  const isMinimalOrIndustrial = ['Minimalist', 'Industrial', 'Scandinavian'].includes(archStyle);
+  const isBiophilic = ['Tropical', 'Eco-friendly'].includes(archStyle);
+
+  // Preserve the user's exact requested dimensions, floors, bedrooms, and stilt setting
+  const syncedFloors = Math.max(1, Math.min(5, config.floors.count || design.floors));
+  const bedroomCount = Math.max(
+    1,
+    Math.min(
+      8,
+      config.rooms.filter((rm) => rm.type.toLowerCase().includes('bedroom')).length || design.bedrooms,
+    ),
+  );
+
+  // Filter-coherent facade, balcony, panel, and roof refinements within the selected architectural style
+  const facadeChoices: StudioConfig['exterior']['facadeDesign'][] = isHeritage
+    ? ['Courtyard & Jali', 'Colonnade Porch', 'Stepped Balconies', 'Colonnade Porch', 'Courtyard & Jali', 'Stepped Balconies']
+    : isMinimalOrIndustrial
+      ? ['Clean Linear Cantilever', 'Stepped Balconies', 'Clean Linear Cantilever', 'Colonnade Porch', 'Stepped Balconies', 'Clean Linear Cantilever']
+      : ['Clean Linear Cantilever', 'Courtyard & Jali', 'Stepped Balconies', 'Colonnade Porch', 'Clean Linear Cantilever', 'Stepped Balconies'];
+
+  const balconyChoices: StudioConfig['exterior']['balconyDesign'][] = isHeritage
+    ? ['Wrap-around Veranda', 'Recessed Sit-out', 'Wrap-around Veranda', 'Recessed Sit-out', 'Cantilevered Deck', 'Wrap-around Veranda']
+    : ['Cantilevered Deck', 'Recessed Sit-out', 'Wrap-around Veranda', 'Cantilevered Deck', 'Recessed Sit-out', 'Cantilevered Deck'];
+
+  const panelChoices: StudioConfig['exterior']['decorativeWallPanels'][] = isMinimalOrIndustrial
+    ? ['None', 'Fluted Travertine', 'Teak Slats', 'None', 'Fluted Travertine', 'Teak Slats']
+    : isHeritage
+      ? ['Terracotta Breeze Block', 'Teak Slats', 'Terracotta Breeze Block', 'Fluted Travertine', 'Teak Slats', 'Terracotta Breeze Block']
+      : ['Teak Slats', 'Fluted Travertine', 'Terracotta Breeze Block', 'Teak Slats', 'Fluted Travertine', 'Teak Slats'];
+
+  const roofChoices: StudioConfig['exterior']['roofType'][] = isHeritage
+    ? [preset.roofType, 'Sloped Mangalore Tile', 'Courtyard Overhang', 'Sloped Mangalore Tile', 'Courtyard Overhang', preset.roofType]
+    : isBiophilic
+      ? ['Courtyard Overhang', 'Pergola Terrace', 'Courtyard Overhang', 'Pergola Terrace', 'Flat Parapet', 'Pergola Terrace']
+      : [preset.roofType, 'Pergola Terrace', 'Flat Parapet', 'Courtyard Overhang', 'Pergola Terrace', 'Flat Parapet'];
+
+  const windowSizes: StudioConfig['exterior']['windowSize'][] = isMinimalOrIndustrial
+    ? ['Large Panoramic', 'Standard', 'Large Panoramic', 'Compact Slit', 'Large Panoramic', 'Standard']
+    : isHeritage
+      ? ['Standard', 'Standard', 'Large Panoramic', 'Standard', 'Compact Slit', 'Standard']
+      : ['Large Panoramic', 'Standard', 'Large Panoramic', 'Large Panoramic', 'Standard', 'Large Panoramic'];
+
+  const nextMassingStyle: Design['style'] =
+    nextVariant % 2 === 1 ? 'linear' : 'courtyard';
+
+  const nextDesign: Design = {
+    ...design,
+    floors: syncedFloors,
+    bedrooms: bedroomCount,
+    stilt: config.floors.stiltParking,
+    style: nextMassingStyle,
+    facadeVariant: nextVariant,
+  };
+
+  const nextConfig: StudioConfig = {
+    ...config,
+    exterior: {
+      ...config.exterior,
+      facadeDesign: facadeChoices[nextVariant],
+      balconyDesign: balconyChoices[nextVariant],
+      decorativeWallPanels: panelChoices[nextVariant],
+      roofType: roofChoices[nextVariant],
+      windowSize: windowSizes[nextVariant],
+      elevationDesign:
+        nextVariant % 3 === 0
+          ? 'Asymmetric Contemporary'
+          : nextVariant % 3 === 1
+            ? 'Symmetrical Classic'
+            : 'Biophilic Terraced',
+    },
+  };
+
+  return {
+    design: nextDesign,
+    config: nextConfig,
+    variantIndex: nextVariant,
+    variantLabel: REDESIGN_VARIANT_LABELS[nextVariant],
   };
 }

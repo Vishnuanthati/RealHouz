@@ -118,6 +118,7 @@ export interface FurniturePiece {
   style: string;
   material: MaterialOption;
   color: string;
+  customColor?: boolean;
   widthFt: number;
   depthFt: number;
   heightFt: number;
@@ -256,7 +257,7 @@ export const INTERIOR_STYLES: Record<
   Contemporary: {
     summary: 'Travertine neutrals, fluted teak accents & plush upholstery',
     wallColor: '#EFE7DA',
-    accentWallColor: '#2B010B',
+    accentWallColor: '#C4B5A4',
     ceilingColor: '#FAF9F6',
     floorColor: '#CFC4B4',
     sofaColor: '#8B7968',
@@ -635,10 +636,10 @@ export function createDefaultFurnitureForRoom(
 
   if (room.type === 'Living room' || room.type === 'Family lounge' || room.type === 'Home theatre') {
     return [
-      makePiece('sofa', 'Sofas', 0, -2.5, 0, palette.sofaColor),
-      makePiece('coffee', 'Coffee tables', 0, 0.8, 0, palette.furnitureColor),
-      makePiece('tv', 'TV units', 0, 3.8, 180, palette.furnitureColor),
-      makePiece('chair', 'Chairs', -3.8, 0.4, 90, palette.chairColor),
+      makePiece('sofa', 'Sofas', 0, -room.depthFt / 2 + 2.1, 0, palette.sofaColor),
+      makePiece('coffee', 'Coffee tables', 0, -room.depthFt / 2 + 6.1, 0, palette.furnitureColor),
+      makePiece('tv', 'TV units', 0, room.depthFt / 2 - 1.05, 180, palette.furnitureColor),
+      makePiece('chair', 'Chairs', -room.widthFt * 0.31, 0.8, 110, palette.chairColor),
     ];
   }
   if (
@@ -649,9 +650,9 @@ export function createDefaultFurnitureForRoom(
     room.type === 'Servant room'
   ) {
     return [
-      makePiece('bed', 'Beds', 0, -1.6, 0, palette.bedColor),
-      makePiece('side-l', 'Side tables', -3.8, -3.2, 0, palette.furnitureColor),
-      makePiece('wardrobe', 'Wardrobes', 3.4, 2.5, 180, palette.wardrobeColor),
+      makePiece('bed', 'Beds', -0.5, -room.depthFt / 2 + 3.65, 0, palette.bedColor),
+      makePiece('side-l', 'Side tables', -4.6, -room.depthFt / 2 + 1.1, 0, palette.furnitureColor),
+      makePiece('wardrobe', 'Wardrobes', room.widthFt / 2 - 1.15, 0, -90, palette.wardrobeColor),
       ...(room.type === 'Master bedroom'
         ? [makePiece('dresser', 'Dressing tables', -3.4, 2.8, 180, palette.furnitureColor)]
         : []),
@@ -659,7 +660,7 @@ export function createDefaultFurnitureForRoom(
   }
   if (room.type === 'Kitchen' || room.type === 'Utility room' || room.type === 'Laundry room') {
     return [
-      makePiece('cab', 'Kitchen cabinets', 0, -2.8, 0, palette.cabinetColor),
+      makePiece('cab', 'Kitchen cabinets', 0, -room.depthFt / 2 + 1.23, 0, palette.cabinetColor),
       makePiece('store', 'Storage units', -3.2, 1.8, 90, palette.furnitureColor),
     ];
   }
@@ -678,7 +679,10 @@ export function createDefaultFurnitureForRoom(
       makePiece('shelf', 'Bookshelves', -3.2, -3.2, 0, palette.furnitureColor),
     ];
   }
-  return [makePiece('storage', 'Storage units', 0, -2.2, 0, palette.furnitureColor)];
+  if (/bathroom/i.test(room.type)) {
+    return [makePiece('storage', 'Storage units', -room.widthFt * 0.16, -room.depthFt / 2 + 0.99)];
+  }
+  return [makePiece('storage', 'Storage units', 0, -room.depthFt / 2 + 0.99, 0, palette.furnitureColor)];
 }
 
 export function createRoomInteriorConfig(

@@ -109,6 +109,18 @@ const COLOR_TARGETS: Array<[ColorTargetKey, string]> = [
   ['decorColor', 'Decorative item color'],
 ];
 
+function furnitureColorKey(category: FurnitureCategory): ColorTargetKey {
+  switch (category) {
+    case 'Sofas': case 'Recliners': return 'sofaColor';
+    case 'Chairs': return 'chairColor';
+    case 'Beds': return 'bedColor';
+    case 'Wardrobes': return 'wardrobeColor';
+    case 'Kitchen cabinets': return 'kitchenCabinetColor';
+    case 'Dining tables': return 'diningTableColor';
+    default: return 'furnitureColor';
+  }
+}
+
 export default function InteriorStudioModal({
   open,
   mode = 'page',
@@ -137,21 +149,28 @@ export default function InteriorStudioModal({
         ? (studioConfig.architecturalStyle as InteriorStyle)
         : 'Coastal';
     for (const rm of studioConfig.rooms) {
-      if (!out[rm.id]) {
-        out[rm.id] = createRoomInteriorConfig(rm, defaultStyle);
-      }
+      const saved = out[rm.id];
+      const base = createRoomInteriorConfig(rm, saved?.style ?? defaultStyle);
+      const config = { ...base, ...saved, decor: { ...base.decor, ...saved?.decor } };
+      // Older saves stored the room swatch separately from each item's original catalogue color.
+      out[rm.id] = { ...config, furniture: config.furniture.map(piece => {
+        const key = furnitureColorKey(piece.category);
+        return !piece.customColor && piece.color === base[key] && config[key] !== base[key]
+          ? { ...piece, color: config[key] } : piece;
+      }) };
     }
     return out;
   };
 
-  const [draftConfigs, setDraftConfigs] = useState<Record<string, RoomInteriorConfig>>(buildInitialMap);
+  const [baseline] = useState(buildInitialMap);
+  const [draftConfigs, setDraftConfigs] = useState<Record<string, RoomInteriorConfig>>(baseline);
   const [undoStack, setUndoStack] = useState<Array<Record<string, RoomInteriorConfig>>>([]);
   const [redoStack, setRedoStack] = useState<Array<Record<string, RoomInteriorConfig>>>([]);
   const [dirty, setDirty] = useState(false);
 
   const [level, setLevel] = useState(0);
   const [roomIdx, setRoomIdx] = useState(0);
-  const [view, setView] = useState<'Floor plan' | '3D cutaway' | 'Eye level'>('3D cutaway');
+  const [view, setView] = useState<'Floor plan' | '3D cutaway' | 'Eye level'>('Eye level');
   const [lightingVal, setLightingVal] = useState<string>('Daylight');
   const [beforeAfter, setBeforeAfter] = useState(false);
   const [fullscreenWindow, setFullscreenWindow] = useState(false);
@@ -203,10 +222,15 @@ export default function InteriorStudioModal({
     setUndoStack((prev) => [...prev.slice(-19), draftConfigs]);
     setRedoStack([]);
     setDirty(true);
-    setDraftConfigs((prev) => ({
-      ...prev,
-      [activeRoom.id]: updater(prev[activeRoom.id] ?? activeCfg),
-    }));
+    setDraftConfigs((prev) => {
+      const current = prev[activeRoom.id] ?? activeCfg;
+      const next = updater(current);
+      const furniture = next.furniture.map(piece => {
+        const key = furnitureColorKey(piece.category);
+        return next[key] !== current[key] ? { ...piece, color: next[key] } : piece;
+      });
+      return { ...prev, [activeRoom.id]: { ...next, furniture } };
+    });
   };
 
   const handleUndo = () => {
@@ -1087,7 +1111,7 @@ export default function InteriorStudioModal({
                           label: addFurnCat.replace(/s$/, ''),
                           style: cur.style,
                           material: MATERIAL_SWATCHES[0].name,
-                          color: cur.furnitureColor,
+                          color: cur[furnitureColorKey(addFurnCat)],
                           widthFt: spec.widthFt,
                           depthFt: spec.depthFt,
                           heightFt: spec.heightFt,
@@ -1189,6 +1213,15 @@ export default function InteriorStudioModal({
                       />
                     </label>
                     <label>
+                      Move Z (ft)
+                      <input type="number" step=".5" value={selectedPiece.zOffsetFt}
+                        onChange={e => {
+                          const zOffsetFt = Number(e.target.value);
+                          commitRoomUpdate(cur => ({ ...cur, furniture: cur.furniture.map(piece =>
+                            piece.id === selectedPiece.id ? { ...piece, zOffsetFt } : piece) }));
+                        }} />
+                    </label>
+                    <label>
                       Width (ft)
                       <input
                         type="number"
@@ -1217,7 +1250,7 @@ export default function InteriorStudioModal({
                           commitRoomUpdate((cur) => ({
                             ...cur,
                             furniture: cur.furniture.map((x) =>
-                              x.id === selectedPiece.id ? { ...x, color: e.target.value } : x
+                                x.id === selectedPiece.id ? { ...x, color: e.target.value, customColor: true } : x
                             ),
                           }))
                         }
@@ -1295,7 +1328,7 @@ export default function InteriorStudioModal({
 
         {/* RIGHT PANE: LARGE INTERACTIVE 3D / EYE-LEVEL / 2D ROOM CANVAS */}
         <div
-          className={`flex flex-col justify-between gap-3 bg-white p-4 shadow-xs ${
+          className={`order-first flex min-w-0 flex-col justify-between gap-3 bg-white p-4 shadow-xs lg:order-none ${
             isPage ? 'rounded-2xl border border-[#E6DEC8]' : 'lg:overflow-y-auto'
           }`}
         >
@@ -1412,7 +1445,10 @@ export default function InteriorStudioModal({
                     wall="#dbeae8"
                     stone={false}
                     furnished={true}
-                    evening={false}
+                    roomConfig={baseline[activeRoom.id]}
+                    evening={eveningBool}
+                    lightingMode={lightingEnv}
+                    cameraResetToken={cameraResetToken}
                     eyeLevel={view === 'Eye level'}
                   />
                 </div>
@@ -1464,8 +1500,10 @@ export default function InteriorStudioModal({
                   {floorName(floor)} · {activeRoom.widthFt} × {activeRoom.depthFt} ft (
                   {widthM.toFixed(1)} × {depthM.toFixed(1)} m)
                 </small>
+                {view !== 'Floor plan' && <small>Drag to orbit · Scroll or pinch to zoom</small>}
               </div>
               <div className="flex items-center gap-1.5">
+                {view !== 'Floor plan' && <a className="text-[11px] text-stone-600 underline" href="/models/interior-credits.txt" target="_blank" rel="noreferrer">Asset credits</a>}
                 <button
                   type="button"
                   onClick={() => setRoomIdx((safeIdx + 1) % floorRooms.length)}

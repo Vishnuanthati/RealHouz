@@ -302,7 +302,7 @@ export default function AuthPanel({
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Sign in failed.');
-      tell(role === 'admin' ? 'Signed in as RealHouz Admin.' : 'Signed in to your Seller account.');
+      tell(role === 'admin' ? 'Signed in as RealHouz Admin.' : 'Signed in to your account.');
       onDone(
         {
           id: json.user.id,
@@ -509,12 +509,12 @@ export default function AuthPanel({
           ? role === 'admin'
             ? 'Reset Admin Password'
             : role === 'seller'
-              ? 'Reset Seller Password'
+              ? 'Reset Other Account Password'
               : 'Reset Password'
           : role === 'admin'
             ? 'Administrator Sign In'
             : role === 'seller'
-              ? 'Seller Sign In'
+              ? 'Other Sign In'
               : mode === 'signup'
                 ? 'Create Buyer Account'
                 : 'Buyer Sign In'}
@@ -525,7 +525,7 @@ export default function AuthPanel({
           : role === 'admin'
             ? 'Sign in with administrator credentials to verify seller requests.'
             : role === 'seller'
-              ? 'Sign in with your approved seller email and password.'
+              ? 'Sign in with your approved seller, builder, or partner email and password.'
               : 'Sign in as a buyer/member to explore properties, save designs, and request site visits.'}
       </p>
 
@@ -549,26 +549,26 @@ export default function AuthPanel({
         <button
           type="button"
           role="tab"
-          aria-selected={role === 'seller'}
-          onClick={() => handleRoleChange('seller')}
-          className={`rounded-lg py-2.5 text-xs font-semibold transition ${role === 'seller'
-              ? 'bg-[#926C15] text-white shadow-xs'
-              : 'text-[#1C1710] hover:text-[#926C15]'
-            }`}
-        >
-          Seller
-        </button>
-        <button
-          type="button"
-          role="tab"
           aria-selected={role === 'admin'}
           onClick={() => handleRoleChange('admin')}
           className={`rounded-lg py-2.5 text-xs font-semibold transition ${role === 'admin'
               ? 'bg-[#926C15] text-white shadow-xs'
-              : 'text-[#1C1710] hover:text-[#1C1710]'
+              : 'text-[#1C1710] hover:text-[#926C15]'
             }`}
         >
           Admin
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={role === 'seller'}
+          onClick={() => handleRoleChange('seller')}
+          className={`rounded-lg py-2.5 text-xs font-semibold transition ${role === 'seller'
+              ? 'bg-[#926C15] text-white shadow-xs'
+              : 'text-[#1C1710] hover:text-[#1C1710]'
+            }`}
+        >
+          Other
         </button>
       </div>
 
@@ -735,7 +735,7 @@ export default function AuthPanel({
             )}
             <button className="button primary full !rounded-xl" disabled={busy}>
               {busy && <Loader2 size={16} className="animate-spin" />}
-              {busy ? 'Signing in…' : role === 'admin' ? 'Sign In as Admin' : 'Sign In as Seller'}{' '}
+              {busy ? 'Signing in…' : role === 'admin' ? 'Sign In as Admin' : 'Sign In as Other'}{' '}
               {!busy && <ArrowRight size={17} />}
             </button>
           </form>

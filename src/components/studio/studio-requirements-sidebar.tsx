@@ -85,8 +85,25 @@ const WALL_COLOR_SWATCHES = [
   '#E8ECE3',
   '#E2D3C1',
   '#C7D5D2',
+  '#D9A78B',
+  '#C58C6D',
+  '#A6B59E',
+  '#8C9BA5',
+  '#5A626A',
+  '#3D3832',
 ];
-const ROOF_COLOR_SWATCHES = ['#4A5156', '#635C52', '#9E4B32', '#393E41', '#4F5A45', '#1C1710'];
+const ROOF_COLOR_SWATCHES = [
+  '#4A5156',
+  '#635C52',
+  '#9E4B32',
+  '#393E41',
+  '#4F5A45',
+  '#1C1710',
+  '#7C3F2C',
+  '#2E3B4E',
+  '#8B7355',
+  '#D6CFC2',
+];
 
 const formatInrShort = (n: number) =>
   n >= 10000000
@@ -868,7 +885,43 @@ export default function StudioRequirementsSidebar({
             <button
               key={bt}
               type="button"
-              onClick={() => onConfigChange({ ...config, buildingType: bt })}
+              onClick={() => {
+                const floorsMap: Record<BuildingType, { floors: number; stilt: boolean }> = {
+                  'Independent house': { floors: 2, stilt: false },
+                  'Residential villa': { floors: 2, stilt: false },
+                  'Duplex house': { floors: 2, stilt: false },
+                  'Triplex house': { floors: 3, stilt: false },
+                  'Apartment building': { floors: 4, stilt: true },
+                  'Farmhouse': { floors: 1, stilt: false },
+                  'Traditional Indian house': { floors: 2, stilt: false },
+                  'Commercial building': { floors: 3, stilt: true },
+                  'Office building': { floors: 3, stilt: true },
+                  'Mixed-use building': { floors: 4, stilt: true },
+                };
+                const spec = floorsMap[bt];
+                const nextRooms = createDefaultRooms(spec.floors, design.bedrooms);
+                onDesignChange({
+                  ...design,
+                  floors: spec.floors,
+                  stilt: spec.stilt,
+                  style: bt === 'Residential villa' || bt === 'Duplex house' ? 'linear' : design.style,
+                });
+                onConfigChange({
+                  ...config,
+                  buildingType: bt,
+                  floors: {
+                    ...config.floors,
+                    count: spec.floors,
+                    stiltParking: spec.stilt,
+                    preset: spec.floors === 1 ? 'Ground floor only' : (`G+${spec.floors - 1}` as StudioConfig['floors']['preset']),
+                  },
+                  rooms: nextRooms,
+                  outdoor: {
+                    ...config.outdoor,
+                    privateGarden: bt === 'Farmhouse' || bt === 'Residential villa' ? true : config.outdoor.privateGarden,
+                  },
+                });
+              }}
               className={`rounded-lg border px-2.5 py-2 text-left text-xs font-medium transition ${
                 config.buildingType === bt
                   ? 'border-[#926C15] bg-[#FFFFFF] font-bold text-[#926C15]'
@@ -1256,7 +1309,7 @@ export default function StudioRequirementsSidebar({
               <button
                 key={st}
                 type="button"
-                onClick={() =>
+                onClick={() => {
                   onConfigChange({
                     ...config,
                     architecturalStyle: st,
@@ -1271,8 +1324,19 @@ export default function StudioRequirementsSidebar({
                       windowStyle: p.windowStyle,
                       windowFrameColor: p.windowFrameColor,
                     },
-                  })
-                }
+                  });
+                  onDesignChange({
+                    ...design,
+                    style: ['Modern', 'Minimalist', 'Industrial', 'Scandinavian'].includes(st)
+                      ? 'linear'
+                      : 'courtyard',
+                    palette: ['Traditional Indian', 'South Indian traditional', 'Mediterranean'].includes(st)
+                      ? 'Terracotta'
+                      : ['Minimalist', 'Scandinavian', 'Industrial'].includes(st)
+                        ? 'Nordic'
+                        : 'Coastal',
+                  });
+                }}
                 className={`rounded-xl border p-2 text-left transition ${
                   active
                     ? 'border-[#926C15] bg-[#FFFFFF] shadow-xs'

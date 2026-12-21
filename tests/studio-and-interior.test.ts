@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { concepts, defaultSchedule, sampleSite } from '@/lib/engine';
+import { calculate, concepts, defaultSchedule, designSchema, geometry, sampleSite } from '@/lib/engine';
 import {
   ARCHITECTURAL_STYLE_PRESETS,
   calculateConstructionBudget,
@@ -7,7 +7,10 @@ import {
   computePlotAndUsableMetrics,
   createDefaultRooms,
   createInitialStudioConfig,
+  generateFilterAwareRedesign,
   generateSynchronizedFloorPlan,
+  REDESIGN_VARIANT_LABELS,
+  type StudioConfig,
 } from '@/lib/studio-architect';
 import {
   calculateInteriorCostEstimate,
@@ -132,5 +135,45 @@ describe('Building Studio & Interior Design Studio Engines', () => {
     const higherCost = calculateInteriorCostEstimate(rooms, upgradedMap, 1200000);
     expect(higherCost.totalInteriorCostInr).toBeGreaterThan(baseCost.totalInteriorCostInr);
     expect(higherCost.kitchenInteriorCostInr).toBeGreaterThan(baseCost.kitchenInteriorCostInr);
+  });
+
+  test('generateFilterAwareRedesign cycles 6 variants while respecting selected architectural filters and 4-way 90° rotation', () => {
+    const baseCfg = {
+      ...createInitialStudioConfig(sampleSite, concepts[0]),
+      architecturalStyle: 'Traditional Indian' as const,
+      buildingType: 'Residential villa' as const,
+      floors: {
+        ...createInitialStudioConfig(sampleSite, concepts[0]).floors,
+        count: 3,
+        stiltParking: true,
+      },
+      rooms: createDefaultRooms(3, 4),
+    };
+    let curDesign = { ...concepts[0], floors: 3, bedrooms: 4, stilt: true };
+    let curCfg: StudioConfig = baseCfg;
+
+    const seenVariants = new Set<number>();
+    for (let i = 0; i < REDESIGN_VARIANT_LABELS.length; i++) {
+      const next = generateFilterAwareRedesign(sampleSite, curDesign, curCfg);
+      seenVariants.add(next.variantIndex);
+      expect(next.config.architecturalStyle).toBe('Traditional Indian');
+      expect(next.config.buildingType).toBe('Residential villa');
+      expect(next.design.floors).toBe(3);
+      expect(next.design.bedrooms).toBe(4);
+      expect(next.design.stilt).toBe(true);
+      expect(['Sloped Mangalore Tile', 'Courtyard Overhang']).toContain(next.config.exterior.roofType);
+      curDesign = next.design;
+      curCfg = next.config;
+    }
+    expect(seenVariants.size).toBe(6);
+
+    // 4-way 90° rotation support (0°, 90°, 180°, 270°)
+    const r = calculate({ ...sampleSite, confirmed: true });
+    for (const rot of [0, 90, 180, 270] as const) {
+      const parsed = designSchema.parse({ ...concepts[0], rotation: rot, facadeVariant: 5 });
+      const g = geometry(r, parsed);
+      expect(g.width).toBe(rot % 180 === 90 ? concepts[0].depth : concepts[0].width);
+      expect(g.depth).toBe(rot % 180 === 90 ? concepts[0].width : concepts[0].depth);
+    }
   });
 });
