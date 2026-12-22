@@ -94,6 +94,13 @@ export default function DiscoverPropertyCard({
                 {item.approvalAuthority}
               </span>
             )}
+            {item.activeDiscount && (
+              <span className="rounded-full bg-[#DBB42C] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#16120B] shadow-xs">
+                {item.activeDiscount.discountType === 'Price Crash'
+                  ? 'PRICE CRASH'
+                  : `${item.activeDiscount.discountPercentage}% OFF`}
+              </span>
+            )}
           </div>
 
           <button
@@ -303,11 +310,26 @@ export default function DiscoverPropertyCard({
           <div className="flex items-end justify-between gap-2">
             <div>
               <span className="block text-[10px] font-semibold uppercase tracking-wider text-[#6B5E48]">
-                {item.purpose === 'Rent' ? 'Monthly Rent' : 'Total Price'}
+                {item.activeDiscount
+                  ? item.activeDiscount.title
+                  : item.purpose === 'Rent'
+                    ? 'Monthly Rent'
+                    : 'Total Price'}
               </span>
-              <b className="text-lg font-bold tracking-tight text-[#1C1710]">
-                {formatPrice(item)}
-              </b>
+              {item.activeDiscount ? (
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <b className="text-lg font-bold tracking-tight text-emerald-700">
+                    {formatPrice(item)}
+                  </b>
+                  <span className="text-xs text-[#6B5E48] line-through">
+                    ₹{item.activeDiscount.originalPrice.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              ) : (
+                <b className="text-lg font-bold tracking-tight text-[#1C1710]">
+                  {formatPrice(item)}
+                </b>
+              )}
             </div>
             <div className="text-right text-[11px] text-[#6B5E48]">
               <span className="block font-medium text-[#1C1710]">

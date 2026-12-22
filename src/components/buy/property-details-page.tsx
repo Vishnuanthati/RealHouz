@@ -69,6 +69,14 @@ export default function PropertyDetailsPage({ propertyId }: { propertyId: string
   const [contactOpen, setContactOpen] = useState(false);
   const [numberRevealed, setNumberRevealed] = useState(false);
   const [copiedInline, setCopiedInline] = useState(false);
+  const [actionModal, setActionModal] = useState<'visit' | 'offer' | 'booking' | null>(null);
+  const [actName, setActName] = useState('');
+  const [actEmail, setActEmail] = useState('');
+  const [actPhone, setActPhone] = useState('');
+  const [actValue, setActValue] = useState('');
+  const [actDate, setActDate] = useState('');
+  const [actNotes, setActNotes] = useState('');
+  const [actBusy, setActBusy] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -235,6 +243,32 @@ export default function PropertyDetailsPage({ propertyId }: { propertyId: string
             </div>
 
             <h1 className="!mb-0 text-xl font-bold text-[#1C1710] sm:text-2xl">{property.name}</h1>
+            {property.activeDiscount && (
+              <div className="mt-2 rounded-xl border border-[#DBB42C]/50 bg-[#F5EFE0] p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="rounded bg-[#926C15] px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                    {property.activeDiscount.discountType === 'Price Crash'
+                      ? 'PRICE CRASH'
+                      : `${property.activeDiscount.discountPercentage}% OFF`}
+                  </span>
+                  <span className="font-semibold text-[#926C15]">
+                    Save {formatIndianCurrency(property.activeDiscount.totalSavings)}
+                  </span>
+                </div>
+                <div className="mt-1.5 flex items-baseline gap-2">
+                  <strong className="text-lg text-emerald-700">
+                    {formatIndianCurrency(property.activeDiscount.discountedPrice)}
+                  </strong>
+                  <span className="text-[#6B5E48] line-through">
+                    {formatIndianCurrency(property.activeDiscount.originalPrice)}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] text-[#4F4535]">
+                  {property.activeDiscount.title} · Offer ends{' '}
+                  {new Date(property.activeDiscount.endDateTime).toLocaleDateString()}
+                </p>
+              </div>
+            )}
             <p className="!mb-0 flex items-center gap-1.5 text-sm font-semibold text-[#6B5E48]">
               <MapPin size={14} className="shrink-0 text-[#926C15]" />
               {property.locality}, {property.district}
@@ -277,6 +311,30 @@ export default function PropertyDetailsPage({ propertyId }: { propertyId: string
               >
                 <Phone size={16} />
                 {numberRevealed ? 'Hide Number' : 'View Number'}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => setActionModal('visit')}
+                className="rounded-xl border border-[#E6DEC8] bg-[#FBF8F1] px-3 py-2 text-xs font-semibold text-[#1C1710] hover:border-[#926C15]"
+              >
+                Schedule Visit
+              </button>
+              <button
+                type="button"
+                onClick={() => setActionModal('offer')}
+                className="rounded-xl border border-[#E6DEC8] bg-[#FBF8F1] px-3 py-2 text-xs font-semibold text-[#1C1710] hover:border-[#926C15]"
+              >
+                Make an Offer
+              </button>
+              <button
+                type="button"
+                onClick={() => setActionModal('booking')}
+                className="rounded-xl border border-[#E6DEC8] bg-[#FBF8F1] px-3 py-2 text-xs font-semibold text-[#926C15] hover:border-[#926C15]"
+              >
+                Book Property
               </button>
             </div>
 
@@ -456,6 +514,116 @@ export default function PropertyDetailsPage({ propertyId }: { propertyId: string
         propertyLocation={`${property.locality}, ${property.district}`}
         onCopySuccess={tell}
       />
+
+      {actionModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-[#E6DEC8] bg-white p-6 shadow-2xl text-xs space-y-3">
+            <div className="flex items-center justify-between border-b border-[#E6DEC8] pb-3">
+              <strong className="text-base text-[#1C1710]">
+                {actionModal === 'visit'
+                  ? 'Schedule Property Visit'
+                  : actionModal === 'offer'
+                    ? 'Submit Price Offer'
+                    : 'Request Property Booking'}
+              </strong>
+              <button type="button" onClick={() => setActionModal(null)}>
+                ✕
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setActBusy(true);
+                try {
+                  const res = await fetch('/api/seller/interactions', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      type: actionModal,
+                      propertyId: property.id,
+                      customerName: actName,
+                      customerEmail: actEmail,
+                      customerPhone: actPhone,
+                      requestedDate: actDate,
+                      proposedPrice: Number(actValue || 0),
+                      bookingAmount: Number(actValue || 50000),
+                      message: actNotes,
+                    }),
+                  });
+                  const data = await res.json();
+                  if (!res.ok) {
+                    tell(data.error || 'Request failed.');
+                    return;
+                  }
+                  tell(`Your ${actionModal} request was sent to the seller.`);
+                  setActionModal(null);
+                } finally {
+                  setActBusy(false);
+                }
+              }}
+              className="space-y-3"
+            >
+              <input
+                required
+                placeholder="Your Name"
+                value={actName}
+                onChange={(e) => setActName(e.target.value)}
+                className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  required
+                  type="email"
+                  placeholder="Email"
+                  value={actEmail}
+                  onChange={(e) => setActEmail(e.target.value)}
+                  className="rounded-xl border border-[#E6DEC8] px-3 py-2"
+                />
+                <input
+                  required
+                  placeholder="Phone"
+                  value={actPhone}
+                  onChange={(e) => setActPhone(e.target.value)}
+                  className="rounded-xl border border-[#E6DEC8] px-3 py-2"
+                />
+              </div>
+              {actionModal === 'visit' && (
+                <input
+                  required
+                  type="date"
+                  value={actDate}
+                  onChange={(e) => setActDate(e.target.value)}
+                  className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                />
+              )}
+              {(actionModal === 'offer' || actionModal === 'booking') && (
+                <input
+                  required
+                  type="number"
+                  placeholder={actionModal === 'offer' ? 'Proposed Offer Price (INR)' : 'Booking Amount (INR)'}
+                  value={actValue}
+                  onChange={(e) => setActValue(e.target.value)}
+                  className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                />
+              )}
+              <textarea
+                rows={2}
+                placeholder="Notes or message..."
+                value={actNotes}
+                onChange={(e) => setActNotes(e.target.value)}
+                className="w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+              />
+              <button
+                type="submit"
+                disabled={actBusy}
+                className="w-full rounded-xl bg-[#926C15] py-2.5 font-semibold text-white hover:bg-[#76550F]"
+              >
+                {actBusy ? 'Submitting…' : 'Submit Request'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

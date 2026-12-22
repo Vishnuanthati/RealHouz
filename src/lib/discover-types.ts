@@ -96,6 +96,16 @@ export type DiscoverProperty = Omit<Listing, 'kind' | 'facing' | 'construction' 
   amenities: string[];
   aiMatchScore?: number;
   matchReasons?: string[];
+  activeDiscount?: {
+    id: string;
+    title: string;
+    discountType: string;
+    originalPrice: number;
+    discountedPrice: number;
+    discountPercentage: number;
+    totalSavings: number;
+    endDateTime: string;
+  };
 };
 
 export interface DiscoverFilters {

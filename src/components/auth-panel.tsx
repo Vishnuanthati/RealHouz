@@ -312,8 +312,15 @@ export default function AuthPanel({
           role: json.user.role,
           demo: false,
           email: json.user.email,
+          professionalCategory: json.user.professionalCategory,
+          professionalId: json.user.professionalId,
         },
-        role === 'admin' ? 'admin' : 'sell'
+        json.redirectTo ||
+          (role === 'admin'
+            ? '/admin'
+            : json.user.role === 'professional'
+              ? '/professional-dashboard'
+              : '/dashboard')
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign in failed.');

@@ -46,6 +46,7 @@ import type { AdminAccountDTO, AdminSectionId } from '@/lib/admin-types';
 import DashboardOverviewView from './views/dashboard-overview-view';
 import UsersSellersView from './views/users-sellers-view';
 import ProfessionalsView from './views/professionals-view';
+import DiscountsView from './views/discounts-view';
 import PropertiesDocumentsView from './views/properties-documents-view';
 import StudioConstructionView from './views/studio-construction-view';
 import CommerceAiSupportView from './views/commerce-ai-support-view';
@@ -102,6 +103,7 @@ const SIDEBAR_GROUPS: NavGroup[] = [
         badgeKey: 'pendingProperties',
       },
       { id: 'visits', label: 'Property Visits', icon: CalendarCheck },
+      { id: 'discounts', label: 'Discounts & Offers Management', icon: CreditCard },
       { id: 'bookings', label: 'Bookings and Transactions', icon: CreditCard },
     ],
   },
@@ -798,6 +800,10 @@ export default function AdminShell({
                   onRefreshBadges={refreshBadges}
                   notify={notify}
                 />
+              )}
+
+              {activeSection === 'discounts' && (
+                <DiscountsView admin={admin} notify={notify} />
               )}
 
               {(activeSection === 'properties' ||

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, PhoneCall, Ruler, X } from 'lucide-react';
 import HeroSection from './hero-section';
+import DiscountCarouselSection from './discount-carousel-section';
 import AboutSection from './about-section';
 import WhatsNewSection from './whats-new-section';
 import GallerySection from './gallery-section';
@@ -153,6 +154,9 @@ export default function HomePageView() {
           onGoStudio={() => guardRoute('/studio')}
           reducedMotion={reducedMotion}
         />
+
+        {/* 1B. Exclusive Property Deals Infinite Carousel */}
+        <DiscountCarouselSection reducedMotion={reducedMotion} />
 
         {/* 2. About the Application */}
         <AboutSection reducedMotion={reducedMotion} onNavigate={guardRoute} />

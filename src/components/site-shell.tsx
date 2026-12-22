@@ -286,10 +286,19 @@ export function SiteShellProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (redirectTo) {
+        const normalized = redirectTo.replace(/^\//, '');
+        if (
+          normalized === 'admin' ||
+          normalized === 'dashboard' ||
+          normalized === 'professional-dashboard'
+        ) {
+          router.push(`/${normalized}`);
+          return;
+        }
         if (!isHome && studioNavigatorRef.current) {
-          studioNavigatorRef.current(redirectTo);
+          studioNavigatorRef.current(normalized);
         } else {
-          router.push(`/${redirectTo}`);
+          router.push(`/${normalized}`);
         }
         return;
       }

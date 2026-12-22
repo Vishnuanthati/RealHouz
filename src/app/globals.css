@@ -1,5 +1,18 @@
 @import 'tailwindcss';
 
+@keyframes realhouzMarquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-realhouz-marquee {
+  animation: realhouzMarquee 32s linear infinite;
+}
+
 :root {
   --ink: #1c1710;
   --muted: #6b5e48;

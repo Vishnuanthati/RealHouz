@@ -17,6 +17,7 @@ import {
   getPropertyOverridesMap,
   recordDiscoverSearchTelemetry,
 } from './admin-store';
+import { getActiveDiscountForProperty } from './seller-ecosystem-store';
 import { serverDb } from './supabase-server';
 
 function mapDbRowToProperty(
@@ -355,8 +356,30 @@ export async function loadDiscoverCatalog(clientProductionListings: Listing[] = 
     }
   }
 
+  // Apply active property discounts across all user-facing pages
+  const discountedItems = finalItems.map((item) => {
+    if (item.status !== 'Available') return item;
+    const disc = getActiveDiscountForProperty(item.id);
+    if (!disc) return item;
+    return {
+      ...item,
+      price: disc.finalDiscountedPrice,
+      pricePerSqFt: Math.round(disc.finalDiscountedPrice / Math.max(1, item.builtUpArea || item.area)),
+      activeDiscount: {
+        id: disc.id,
+        title: disc.discountTitle,
+        discountType: disc.discountType,
+        originalPrice: disc.originalPrice,
+        discountedPrice: disc.finalDiscountedPrice,
+        discountPercentage: disc.discountPercentage,
+        totalSavings: disc.totalSavings,
+        endDateTime: disc.endDateTime,
+      },
+    };
+  });
+
   return {
-    items: finalItems,
+    items: discountedItems,
     source,
     approvedSellerCount: approvedEmails.size,
   };

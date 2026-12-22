@@ -25,6 +25,7 @@ export type AdminSectionId =
   | 'professionals'
   | 'properties'
   | 'property-approvals'
+  | 'discounts'
   | 'documents'
   | 'studio'
   | 'projects'

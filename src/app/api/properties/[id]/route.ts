@@ -5,6 +5,11 @@ import { coordsForLocality, normalizeBaseListing, type DiscoverInputLike } from 
 import { ALL_DISCOVER_SAMPLES } from '@/lib/discover-samples';
 import type { DiscoverProperty } from '@/lib/discover-types';
 import { findSellerByEmail } from '@/lib/seller-store';
+import {
+  getActiveDiscountForProperty,
+  getPropertyExtras,
+  incrementPropertyAnalytics,
+} from '@/lib/seller-ecosystem-store';
 import { adminDb, hasSupabaseAdmin } from '@/lib/supabase-admin';
 
 export const dynamic = 'force-dynamic';
@@ -262,7 +267,36 @@ export async function GET(
       isSample: false,
     };
 
-    const { photos, videos } = buildMediaForProperty(prop, adminMatch.images);
+    incrementPropertyAnalytics(adminMatch.id, 'views');
+    const extras = getPropertyExtras(adminMatch.id);
+    const activeDisc =
+      adminMatch.availabilityStatus === 'Available'
+        ? getActiveDiscountForProperty(adminMatch.id)
+        : null;
+
+    if (activeDisc) {
+      prop.price = activeDisc.finalDiscountedPrice;
+      prop.pricePerSqFt = Math.round(
+        activeDisc.finalDiscountedPrice / Math.max(1, prop.builtUpArea || prop.area)
+      );
+      prop.activeDiscount = {
+        id: activeDisc.id,
+        title: activeDisc.discountTitle,
+        discountType: activeDisc.discountType,
+        originalPrice: activeDisc.originalPrice,
+        discountedPrice: activeDisc.finalDiscountedPrice,
+        discountPercentage: activeDisc.discountPercentage,
+        totalSavings: activeDisc.totalSavings,
+        endDateTime: activeDisc.endDateTime,
+      };
+    }
+
+    const uploadedVideoUrl = extras?.media?.find((m) => m.kind === 'video')?.url;
+    const { photos, videos } = buildMediaForProperty(
+      prop,
+      adminMatch.images,
+      uploadedVideoUrl
+    );
     const sqYd = Math.max(1, Math.round(prop.area / 9));
     const pricePerSqYd = Math.round(prop.price / sqYd);
     const pricePerSqFt = Math.round(prop.price / Math.max(1, prop.builtUpArea || prop.area));

@@ -144,7 +144,7 @@ export async function POST(req: Request) {
         role: 'seller' as const,
       };
       const token = signSessionToken(user);
-      return buildCookieResponse(req, { user, redirectTo: '/sell' }, token);
+      return buildCookieResponse(req, { user, redirectTo: '/dashboard' }, token);
     }
 
     const professional = findProfessionalByEmail(email);
