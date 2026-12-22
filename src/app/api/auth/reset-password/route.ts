@@ -13,6 +13,10 @@ import {
   inspectPasswordResetToken,
 } from '@/lib/password-reset-store';
 import { findSellerByEmail, updateSellerPassword } from '@/lib/seller-store';
+import {
+  findProfessionalByEmail,
+  updateProfessionalPassword,
+} from '@/lib/professional-store';
 import { adminDb, hasSupabaseAdmin } from '@/lib/supabase-admin';
 import { serverDb } from '@/lib/supabase-server';
 import {
@@ -105,12 +109,20 @@ export async function POST(req: Request) {
         }
       } else if (role === 'seller') {
         const seller = findSellerByEmail(normalizedEmail);
-        if (!seller || seller.status === 'Declined') {
-          return NextResponse.json({ error: 'Seller account not found.' }, { status: 404 });
-        }
-        const updatedSeller = updateSellerPassword(normalizedEmail, hashPassword(newPassword));
-        if (!updatedSeller) {
-          return NextResponse.json({ error: 'Seller account not found.' }, { status: 404 });
+        if (seller && seller.status !== 'Declined') {
+          const updatedSeller = updateSellerPassword(normalizedEmail, hashPassword(newPassword));
+          if (!updatedSeller) {
+            return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
+          }
+        } else {
+          const professional = findProfessionalByEmail(normalizedEmail);
+          if (!professional || professional.status === 'Rejected') {
+            return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
+          }
+          const updatedPro = updateProfessionalPassword(normalizedEmail, newPassword);
+          if (!updatedPro) {
+            return NextResponse.json({ error: 'Account not found.' }, { status: 404 });
+          }
         }
       } else {
         let buyerUpdated = Boolean(updateLocalUserPassword(normalizedEmail, newPassword));

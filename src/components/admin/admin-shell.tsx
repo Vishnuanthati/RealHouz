@@ -45,6 +45,7 @@ import { canAccessAdminSection } from '@/lib/admin-rbac';
 import type { AdminAccountDTO, AdminSectionId } from '@/lib/admin-types';
 import DashboardOverviewView from './views/dashboard-overview-view';
 import UsersSellersView from './views/users-sellers-view';
+import ProfessionalsView from './views/professionals-view';
 import PropertiesDocumentsView from './views/properties-documents-view';
 import StudioConstructionView from './views/studio-construction-view';
 import CommerceAiSupportView from './views/commerce-ai-support-view';
@@ -80,6 +81,11 @@ const SIDEBAR_GROUPS: NavGroup[] = [
         label: 'Seller Approval Requests',
         icon: UserCheck,
         badgeKey: 'pendingSellers',
+      },
+      {
+        id: 'professionals',
+        label: 'BuildConnect Professionals',
+        icon: HardHat,
       },
       { id: 'documents', label: 'Document Verification', icon: FileCheck2 },
     ],
@@ -782,6 +788,14 @@ export default function AdminShell({
                   initialFilter={sectionFilter}
                   onRefreshBadges={refreshBadges}
                   onNavigate={navigateSection}
+                  notify={notify}
+                />
+              )}
+
+              {activeSection === 'professionals' && (
+                <ProfessionalsView
+                  admin={admin}
+                  onRefreshBadges={refreshBadges}
                   notify={notify}
                 />
               )}

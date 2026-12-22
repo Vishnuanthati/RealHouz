@@ -27,7 +27,7 @@ const HOME_DROPDOWN_ITEMS = [
 ] as const;
 
 const POST_BUY_LINKS = [
-  { id: 'sell', label: 'Sell a Property', href: '/sell' },
+  { id: 'sell', label: 'Join RealHouz', href: '/sell' },
   { id: 'studio', label: 'Building Studio', href: '/studio' },
   { id: 'estimation', label: 'Estimation', href: '/estimation' },
   { id: 'buildconnect', label: 'BuildConnect', href: '/buildconnect' },
@@ -161,6 +161,8 @@ export function SiteShellProvider({ children }: { children: React.ReactNode }) {
             role: d.user.role,
             demo: false,
             email: d.user.email,
+            professionalCategory: d.user.professionalCategory,
+            professionalId: d.user.professionalId,
           });
         }
       })

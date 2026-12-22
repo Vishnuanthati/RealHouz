@@ -8,6 +8,10 @@ import {
 } from '@/lib/auth-server';
 import { authenticateAdminAccount } from '@/lib/admin-store';
 import { findSellerByEmail, recordSellerLogin } from '@/lib/seller-store';
+import {
+  findProfessionalByEmail,
+  recordProfessionalLogin,
+} from '@/lib/professional-store';
 
 const signInSchema = z.object({
   role: z.enum(['seller', 'admin']),
@@ -78,68 +82,135 @@ export async function POST(req: Request) {
       return buildCookieResponse(req, { user, redirectTo: '/admin' }, token);
     }
 
-    // Seller Sign In
+    // Others Sign In: supports both Property Sellers and BuildConnect Professionals
     const seller = findSellerByEmail(email);
-    if (!seller || !verifyPassword(password, seller.passwordHash)) {
+    if (seller) {
+      if (!verifyPassword(password, seller.passwordHash)) {
+        return NextResponse.json(
+          { error: 'Invalid email or password.' },
+          { status: 401 }
+        );
+      }
+
+      if (
+        seller.accountStatus === 'Suspended' ||
+        seller.accountStatus === 'Blocked' ||
+        seller.accountStatus === 'Deactivated' ||
+        seller.accountStatus === 'Archived'
+      ) {
+        return NextResponse.json(
+          {
+            error: `Your seller account is currently ${seller.accountStatus.toLowerCase()}${seller.statusReason ? ` (${seller.statusReason})` : ''}. Please contact RealHouz support.`,
+          },
+          { status: 403 }
+        );
+      }
+
+      if (seller.status === 'Pending' || seller.status === 'Under Review') {
+        return NextResponse.json(
+          {
+            error:
+              'Your registration request is currently Pending admin approval. You cannot sign in until an administrator reviews and accepts your account.',
+          },
+          { status: 403 }
+        );
+      }
+
+      if (seller.status === 'Additional Documents Required') {
+        return NextResponse.json(
+          {
+            error: `Additional verification documents required: ${seller.requestedCorrections || 'Check your email for details.'}`,
+          },
+          { status: 403 }
+        );
+      }
+
+      if (seller.status === 'Declined') {
+        return NextResponse.json(
+          {
+            error:
+              'Your seller registration request was declined. Sign in access remains inactive.',
+          },
+          { status: 403 }
+        );
+      }
+
+      recordSellerLogin(seller.email);
+
+      const user = {
+        id: seller.id,
+        name: seller.name,
+        email: seller.email,
+        role: 'seller' as const,
+      };
+      const token = signSessionToken(user);
+      return buildCookieResponse(req, { user, redirectTo: '/sell' }, token);
+    }
+
+    const professional = findProfessionalByEmail(email);
+    if (!professional || !verifyPassword(password, professional.passwordHash)) {
       return NextResponse.json(
-        { error: 'Invalid seller email or password.' },
+        { error: 'Invalid email or password.' },
         { status: 401 }
       );
     }
 
-    if (
-      seller.accountStatus === 'Suspended' ||
-      seller.accountStatus === 'Blocked' ||
-      seller.accountStatus === 'Deactivated' ||
-      seller.accountStatus === 'Archived'
-    ) {
+    if (professional.accountStatus === 'Suspended' || professional.accountStatus === 'Blocked') {
       return NextResponse.json(
         {
-          error: `Your seller account is currently ${seller.accountStatus.toLowerCase()}${seller.statusReason ? ` (${seller.statusReason})` : ''}. Please contact RealHouz support.`,
+          error: `Your professional account is currently ${professional.accountStatus.toLowerCase()}${professional.statusReason ? ` (${professional.statusReason})` : ''}. Please contact RealHouz support.`,
         },
         { status: 403 }
       );
     }
 
-    if (seller.status === 'Pending' || seller.status === 'Under Review') {
+    if (professional.status === 'Pending' || professional.status === 'Under Review') {
       return NextResponse.json(
         {
           error:
-            'Your registration request is currently Pending admin approval. You cannot sign in until an administrator reviews and accepts your account.',
+            'Your professional registration request is currently Pending admin approval. You cannot sign in until an administrator reviews and approves your account.',
         },
         { status: 403 }
       );
     }
 
-    if (seller.status === 'Additional Documents Required') {
+    if (professional.status === 'Additional Documents Required') {
       return NextResponse.json(
         {
-          error: `Additional verification documents required: ${seller.requestedCorrections || 'Check your email for details.'}`,
+          error: `Additional verification documents required: ${professional.requestedCorrections || 'Check your email or resubmit documents on the registration page.'}`,
         },
         { status: 403 }
       );
     }
 
-    if (seller.status === 'Declined') {
+    if (professional.status === 'Rejected') {
       return NextResponse.json(
         {
-          error:
-            'Your seller registration request was declined. Sign in access remains inactive.',
+          error: `Your professional registration request was declined${professional.statusReason ? ` (${professional.statusReason})` : ''}. Sign in access remains inactive.`,
         },
         { status: 403 }
       );
     }
 
-    recordSellerLogin(seller.email);
+    if (professional.status !== 'Approved' || professional.accountStatus !== 'Active') {
+      return NextResponse.json(
+        { error: 'Your professional account is not active. Please contact RealHouz support.' },
+        { status: 403 }
+      );
+    }
+
+    recordProfessionalLogin(professional.email);
 
     const user = {
-      id: seller.id,
-      name: seller.name,
-      email: seller.email,
-      role: 'seller' as const,
+      id: professional.id,
+      name: professional.companyName?.trim() || professional.fullName,
+      email: professional.email,
+      role: 'professional' as const,
+      professionalCategory: professional.category,
+      professionalId: professional.registrationId,
     };
     const token = signSessionToken(user);
-    return buildCookieResponse(req, { user, redirectTo: '/sell' }, token);
+    return buildCookieResponse(req, { user, redirectTo: '/professional-dashboard' }, token);
   } catch {
     return NextResponse.json({ error: 'Unable to sign in. Please try again.' }, { status: 400 });
   }

@@ -10,7 +10,9 @@ export interface SessionUser {
   id: string;
   name: string;
   email: string;
-  role: 'buyer' | 'seller' | 'admin';
+  role: 'buyer' | 'seller' | 'professional' | 'admin';
+  professionalCategory?: 'builders' | 'architects' | 'interiors' | 'materials';
+  professionalId?: string;
   adminRole?: string;
   iat?: number;
   rememberMe?: boolean;
@@ -238,7 +240,13 @@ export function verifySessionToken(token: string | undefined): SessionUser | nul
   try {
     const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as SessionUser;
     if (!parsed.exp || parsed.exp < Math.floor(Date.now() / 1000)) return null;
-    if (parsed.role !== 'buyer' && parsed.role !== 'seller' && parsed.role !== 'admin') return null;
+    if (
+      parsed.role !== 'buyer' &&
+      parsed.role !== 'seller' &&
+      parsed.role !== 'professional' &&
+      parsed.role !== 'admin'
+    )
+      return null;
     const minVersion = getSessionVersion(parsed.role, parsed.email);
     if ((parsed.sv ?? 0) < minVersion) return null;
     return parsed;

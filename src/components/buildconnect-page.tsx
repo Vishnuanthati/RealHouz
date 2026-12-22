@@ -1,14 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   MapPin,
   Phone,
   Star,
   CheckCircle2,
   ChevronRight,
+  Eye,
+  X,
+  Loader2,
+  Briefcase,
 } from 'lucide-react';
 import SecondaryNavBar from './secondary-nav-bar';
+import { useSiteShell } from './site-shell';
+import type { PublicProfessionalDTO } from '@/lib/professional-store';
 
 type BuildConnectCategoryId =
   | 'builders'
@@ -108,17 +114,114 @@ const CATEGORIES: CategoryConfig[] = [
 ];
 
 export default function BuildConnectPage() {
+  const { user, tell } = useSiteShell();
   const [activeCategory, setActiveCategory] = useState<BuildConnectCategoryId>('builders');
   const currentCategory = CATEGORIES.find((c) => c.id === activeCategory) ?? CATEGORIES[0];
   const [selectedSubheading, setSelectedSubheading] = useState<string>(
     CATEGORIES[0].subheadings[0]
   );
 
+  const [professionals, setProfessionals] = useState<PublicProfessionalDTO[]>([]);
+  const [loadingPros, setLoadingPros] = useState(false);
+
+  const [viewProfile, setViewProfile] = useState<PublicProfessionalDTO | null>(null);
+  const [quoteTarget, setQuoteTarget] = useState<{
+    id?: string;
+    name: string;
+    subcategory: string;
+    isLabourer: boolean;
+  } | null>(null);
+
+  const [customerName, setCustomerName] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [location, setLocation] = useState('Hyderabad');
+  const [budget, setBudget] = useState('');
+  const [timeline, setTimeline] = useState('');
+  const [requirements, setRequirements] = useState('');
+  const [submittingQuote, setSubmittingQuote] = useState(false);
+  const [quoteSuccess, setQuoteSuccess] = useState('');
+
+  useEffect(() => {
+    if (user?.name && !customerName) setCustomerName(user.name);
+    if (user?.email && !customerEmail) setCustomerEmail(user.email);
+  }, [user, customerName, customerEmail]);
+
+  useEffect(() => {
+    if (activeCategory === 'labourers') {
+      setProfessionals([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingPros(true);
+    fetch(
+      `/api/public/professionals?category=${encodeURIComponent(activeCategory)}&subcategory=${encodeURIComponent(selectedSubheading)}`,
+      { cache: 'no-store' }
+    )
+      .then((r) => (r.ok ? r.json() : { professionals: [] }))
+      .then((data) => {
+        if (!cancelled) {
+          setProfessionals(Array.isArray(data.professionals) ? data.professionals : []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setProfessionals([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPros(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeCategory, selectedSubheading]);
+
   const handleCategoryChange = (id: string) => {
     const nextCat = CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[0];
     setActiveCategory(nextCat.id);
     setSelectedSubheading(nextCat.subheadings[0]);
   };
+
+  async function handleQuoteSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!quoteTarget) return;
+    setSubmittingQuote(true);
+    setQuoteSuccess('');
+    try {
+      if (quoteTarget.isLabourer || !quoteTarget.id) {
+        setQuoteSuccess(
+          `Quote request noted for ${quoteTarget.name}. Our coordinator will connect you shortly.`
+        );
+        tell('Quote request submitted.');
+        return;
+      }
+
+      const res = await fetch('/api/professionals/quotations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          professionalId: quoteTarget.id,
+          customerName,
+          customerEmail,
+          customerPhone,
+          location,
+          budget,
+          preferredTimeline: timeline,
+          projectRequirements: requirements,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        tell(data.error || 'Unable to submit quotation request.');
+        return;
+      }
+      setQuoteSuccess(
+        `Quotation request ${data.quotation.id} sent to ${quoteTarget.name} (Status: ${data.quotation.status}).`
+      );
+      tell('Quotation request sent to professional.');
+    } finally {
+      setSubmittingQuote(false);
+    }
+  }
 
   return (
     <section className="min-h-[80vh] bg-[#FAF7F0]">
@@ -188,46 +291,344 @@ export default function BuildConnectPage() {
             </span>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            {[1, 2, 3, 4].map((idx) => (
-              <div
-                key={idx}
-                className="flex flex-col justify-between rounded-2xl border border-[#E6DEC8] bg-white p-5 shadow-sm transition hover:border-[#926C15]"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-base font-bold text-[#1C1710]">
-                        {selectedSubheading} Partner #{idx}
-                      </h3>
-                      <p className="mt-0.5 flex items-center gap-1 text-xs text-[#6B5E48]">
-                        <MapPin size={13} /> Jubilee Hills / Gachibowli, Hyderabad
-                      </p>
+          {/* Preserve existing Labourers & Skilled Workers listings */}
+          {activeCategory === 'labourers' ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {[1, 2, 3, 4].map((idx) => (
+                <div
+                  key={idx}
+                  className="flex flex-col justify-between rounded-2xl border border-[#E6DEC8] bg-white p-5 shadow-sm transition hover:border-[#926C15]"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-base font-bold text-[#1C1710]">
+                          {selectedSubheading} Partner #{idx}
+                        </h3>
+                        <p className="mt-0.5 flex items-center gap-1 text-xs text-[#6B5E48]">
+                          <MapPin size={13} /> Jubilee Hills / Gachibowli, Hyderabad
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                        <CheckCircle2 size={12} /> Verified
+                      </span>
                     </div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
-                      <CheckCircle2 size={12} /> Verified
-                    </span>
+                    <p className="mt-3 text-sm text-[#6B5E48]">
+                      Experienced {selectedSubheading.toLowerCase()} team available for residential &amp; commercial projects across Telangana.
+                    </p>
                   </div>
-                  <p className="mt-3 text-sm text-[#6B5E48]">
-                    Experienced {selectedSubheading.toLowerCase()} team available for residential &amp; commercial projects across Telangana.
-                  </p>
+                  <div className="mt-4 flex items-center justify-between border-t border-[#F0EAE0] pt-3">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#926C15]">
+                      <Star size={13} className="fill-[#DBB42C] text-[#DBB42C]" /> 4.{7 + (idx % 3)} (24+ projects)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuoteSuccess('');
+                        setQuoteTarget({
+                          name: `${selectedSubheading} Partner #${idx}`,
+                          subcategory: selectedSubheading,
+                          isLabourer: true,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#926C15] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#7A5910]"
+                    >
+                      <Phone size={13} /> Request Quote
+                    </button>
+                  </div>
                 </div>
-                <div className="mt-4 flex items-center justify-between border-t border-[#F0EAE0] pt-3">
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#926C15]">
-                    <Star size={13} className="fill-[#DBB42C] text-[#DBB42C]" /> 4.{7 + (idx % 3)} (24+ projects)
-                  </span>
-                  <button
-                    type="button"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#926C15] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#7A5910]"
+              ))}
+            </div>
+          ) : loadingPros ? (
+            <div className="flex items-center justify-center rounded-2xl border border-[#E6DEC8] bg-white p-12">
+              <Loader2 size={22} className="animate-spin text-[#926C15]" />
+            </div>
+          ) : professionals.length === 0 ? (
+            <div className="rounded-2xl border border-[#E6DEC8] bg-white p-8 text-center shadow-sm">
+              <Briefcase size={28} className="mx-auto text-[#926C15]" />
+              <h3 className="mt-3 text-base font-bold text-[#1C1710]">
+                No Verified {selectedSubheading} Listed Yet
+              </h3>
+              <p className="mt-1 text-xs text-[#6B5E48]">
+                Approved professionals registered under {selectedSubheading} appear here automatically once verified by an administrator.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {professionals.map((pro) => {
+                const charges =
+                  (pro.categoryDetails?.chargesPerSqFt as string) ||
+                  (pro.categoryDetails?.consultationCharges as string) ||
+                  '';
+                const completedCount = pro.categoryDetails?.completedProjects as string | undefined;
+
+                return (
+                  <div
+                    key={pro.id}
+                    className="flex flex-col justify-between rounded-2xl border border-[#E6DEC8] bg-white p-5 shadow-sm transition hover:border-[#926C15]"
                   >
-                    <Phone size={13} /> Request Quote
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-3">
+                          {pro.profilePhotoUrl ? (
+                            <img
+                              src={pro.profilePhotoUrl}
+                              alt={pro.displayName}
+                              className="h-11 w-11 rounded-xl border border-[#E6DEC8] object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F5EFE0] text-sm font-bold text-[#926C15]">
+                              {pro.displayName.slice(0, 2).toUpperCase()}
+                            </div>
+                          )}
+                          <div>
+                            <h3 className="text-base font-bold text-[#1C1710]">
+                              {pro.displayName}
+                            </h3>
+                            <p className="mt-0.5 flex items-center gap-1 text-xs text-[#6B5E48]">
+                              <MapPin size={13} /> {pro.locality}, {pro.city}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                          <CheckCircle2 size={12} /> Verified
+                        </span>
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
+                        <span className="rounded-full bg-[#F5EFE0] px-2.5 py-0.5 font-semibold text-[#926C15]">
+                          {pro.primarySubcategory}
+                        </span>
+                        <span className="rounded-full bg-[#FBF8F1] px-2.5 py-0.5 font-semibold text-[#4F4535]">
+                          {pro.yearsOfExperience} yrs exp
+                        </span>
+                        <span className="rounded-full bg-[#FBF8F1] px-2.5 py-0.5 font-semibold text-[#4F4535]">
+                          {pro.availabilityStatus}
+                        </span>
+                      </div>
+
+                      <p className="mt-2.5 line-clamp-2 text-xs text-[#6B5E48]">
+                        {pro.description}
+                      </p>
+
+                      {charges && (
+                        <p className="mt-2 text-xs font-semibold text-[#1C1710]">
+                          Indicative Charges: <span className="text-[#926C15]">{charges}</span>
+                        </p>
+                      )}
+                      {completedCount && (
+                        <p className="mt-1 text-[11px] text-[#6B5E48]">
+                          Completed Projects: {completedCount}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#F0EAE0] pt-3">
+                      <button
+                        type="button"
+                        onClick={() => setViewProfile(pro)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E6DEC8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1710] hover:border-[#926C15]"
+                      >
+                        <Eye size={13} /> View Profile
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuoteSuccess('');
+                          setQuoteTarget({
+                            id: pro.id,
+                            name: pro.displayName,
+                            subcategory: pro.primarySubcategory,
+                            isLabourer: false,
+                          });
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#926C15] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#7A5910]"
+                      >
+                        <Phone size={13} /> Request Quote
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
+
+      {/* View Profile Modal */}
+      {viewProfile && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E6DEC8] bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between border-b border-[#E6DEC8] pb-4">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#926C15]">
+                  {viewProfile.registrationId} · Verified Professional
+                </span>
+                <h2 className="mt-1 text-xl font-bold text-[#1C1710]">{viewProfile.displayName}</h2>
+                <p className="text-xs text-[#6B5E48]">
+                  {viewProfile.designation} · {viewProfile.yearsOfExperience} years experience
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewProfile(null)}
+                className="rounded-lg p-1 text-[#6B5E48]"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="mt-4 space-y-3 text-xs">
+              <p className="text-sm text-[#4F4535]">{viewProfile.description}</p>
+              <p>
+                <strong>Specializations:</strong> {viewProfile.subcategories.join(', ')}
+              </p>
+              <p>
+                <strong>Services Provided:</strong> {viewProfile.servicesProvided.join(', ')}
+              </p>
+              <p>
+                <strong>Service Locations:</strong> {viewProfile.serviceLocations.join(', ')} (up to{' '}
+                {viewProfile.maxCoverageDistanceKm} km)
+              </p>
+              {viewProfile.products.length > 0 && (
+                <div>
+                  <strong>Product Catalogue:</strong>
+                  <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                    {viewProfile.products.map((prod) => (
+                      <div key={prod.id} className="rounded-lg border border-[#E6DEC8] p-2">
+                        <strong>{prod.productName}</strong> · ₹{prod.unitPrice} /{' '}
+                        {prod.measurementUnit}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Request Quote Modal */}
+      {quoteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-[#E6DEC8] bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between border-b border-[#E6DEC8] pb-3">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#926C15]">
+                  BuildConnect Quotation Request
+                </span>
+                <h2 className="mt-0.5 text-lg font-bold text-[#1C1710]">{quoteTarget.name}</h2>
+                <p className="text-xs text-[#6B5E48]">{quoteTarget.subcategory}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQuoteTarget(null)}
+                className="rounded-lg p-1 text-[#6B5E48]"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {quoteSuccess ? (
+              <div className="mt-4 space-y-4">
+                <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-medium text-emerald-800">
+                  {quoteSuccess}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setQuoteTarget(null)}
+                  className="w-full rounded-xl bg-[#926C15] py-2.5 text-xs font-semibold text-white"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleQuoteSubmit} className="mt-4 space-y-3 text-xs">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block font-semibold text-[#4F4535]">
+                    Your Name *
+                    <input
+                      required
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                    />
+                  </label>
+                  <label className="block font-semibold text-[#4F4535]">
+                    Phone Number *
+                    <input
+                      required
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                    />
+                  </label>
+                </div>
+                <label className="block font-semibold text-[#4F4535]">
+                  Email Address *
+                  <input
+                    type="email"
+                    required
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                  />
+                </label>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <label className="block font-semibold text-[#4F4535]">
+                    Project Location *
+                    <input
+                      required
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                    />
+                  </label>
+                  <label className="block font-semibold text-[#4F4535]">
+                    Budget *
+                    <input
+                      required
+                      value={budget}
+                      onChange={(e) => setBudget(e.target.value)}
+                      placeholder="e.g. ₹20L"
+                      className="mt-1 w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                    />
+                  </label>
+                  <label className="block font-semibold text-[#4F4535]">
+                    Preferred Timeline *
+                    <input
+                      required
+                      value={timeline}
+                      onChange={(e) => setTimeline(e.target.value)}
+                      placeholder="e.g. Next month"
+                      className="mt-1 w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                    />
+                  </label>
+                </div>
+                <label className="block font-semibold text-[#4F4535]">
+                  Project Requirements *
+                  <textarea
+                    rows={3}
+                    required
+                    minLength={10}
+                    value={requirements}
+                    onChange={(e) => setRequirements(e.target.value)}
+                    placeholder="Describe your plot size, scope, or material quantities..."
+                    className="mt-1 w-full rounded-xl border border-[#E6DEC8] px-3 py-2"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={submittingQuote}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#926C15] py-2.5 font-semibold text-white hover:bg-[#76550F]"
+                >
+                  {submittingQuote && <Loader2 size={14} className="animate-spin" />}
+                  Submit Quotation Request
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

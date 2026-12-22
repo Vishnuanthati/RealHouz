@@ -147,6 +147,7 @@ export const SECTION_REQUIRED_PERMISSION: Record<AdminSectionId, AdminPermission
   users: 'users:view',
   sellers: 'sellers:view',
   'seller-approvals': 'sellers:view',
+  professionals: 'sellers:view',
   properties: 'properties:view',
   'property-approvals': 'properties:view',
   documents: 'documents:view',

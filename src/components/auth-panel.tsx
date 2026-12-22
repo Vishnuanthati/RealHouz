@@ -17,9 +17,11 @@ import { browserDb, configured } from '@/lib/supabase-browser';
 export type Identity = {
   id: string;
   name: string;
-  role: 'buyer' | 'seller' | 'admin';
+  role: 'buyer' | 'seller' | 'professional' | 'admin';
   demo: boolean;
   email?: string;
+  professionalCategory?: 'builders' | 'architects' | 'interiors' | 'materials';
+  professionalId?: string;
 };
 
 type AuthRole = 'buyer' | 'seller' | 'admin';
@@ -514,18 +516,18 @@ export default function AuthPanel({
           : role === 'admin'
             ? 'Administrator Sign In'
             : role === 'seller'
-              ? 'Other Sign In'
+              ? 'Others Sign In'
               : mode === 'signup'
                 ? 'Create Buyer Account'
                 : 'Buyer Sign In'}
       </h2>
       <p className="muted">
         {mode === 'recovery'
-          ? `Enter your registered ${role === 'admin' ? 'administrator' : role === 'seller' ? 'seller' : 'user'} email address to receive a password reset email.`
+          ? `Enter your registered ${role === 'admin' ? 'administrator' : role === 'seller' ? 'seller or professional' : 'user'} email address to receive a password reset email.`
           : role === 'admin'
-            ? 'Sign in with administrator credentials to verify seller requests.'
+            ? 'Sign in with administrator credentials to verify seller & professional requests.'
             : role === 'seller'
-              ? 'Sign in with your approved seller, builder, or partner email and password.'
+              ? 'Sign in with your approved property seller or BuildConnect professional email and password.'
               : 'Sign in as a buyer/member to explore properties, save designs, and request site visits.'}
       </p>
 
@@ -568,7 +570,7 @@ export default function AuthPanel({
               : 'text-[#1C1710] hover:text-[#1C1710]'
             }`}
         >
-          Other
+          Others
         </button>
       </div>
 
@@ -735,7 +737,7 @@ export default function AuthPanel({
             )}
             <button className="button primary full !rounded-xl" disabled={busy}>
               {busy && <Loader2 size={16} className="animate-spin" />}
-              {busy ? 'Signing in…' : role === 'admin' ? 'Sign In as Admin' : 'Sign In as Other'}{' '}
+              {busy ? 'Signing in…' : role === 'admin' ? 'Sign In as Admin' : 'Sign In'}{' '}
               {!busy && <ArrowRight size={17} />}
             </button>
           </form>
@@ -748,7 +750,7 @@ export default function AuthPanel({
                 type="button"
                 onClick={onGoRegister}
               >
-                Register on Sell a Property →
+                Register on Join RealHouz →
               </button>
             )}
           </div>

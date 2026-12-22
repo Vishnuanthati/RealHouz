@@ -15,6 +15,8 @@ import SalesDesk from './sales-desk';
 import { Interior } from './interior';
 import { BriefControl, SurveyImport } from './brief-controls';
 import SellerRegistrationCard from './seller-registration-card';
+import ProfessionalRegistrationFlow from './professional-registration';
+import ProfessionalDashboard from './professional-dashboard';
 import AdminSellerRequests from './admin-seller-requests';
 import BrandWordmark from './brand-wordmark';
 import AuthPanel, { type Identity } from './auth-panel';
@@ -519,6 +521,7 @@ export default function StudioApp({ initialPage = 'home' }: { initialPage?: stri
       {page === 'studio' && <Studio interiorRooms={interiorRooms} site={site} setSite={setSite} design={design} setDesign={setDesign} config={studioConfig} setConfig={setStudioConfig} scheduleInput={scheduleInput} interiorSavedCost={interiorSavedCost} liveRateOverrides={liveRateOverrides} result={result} onResetAll={() => { setInteriorSavedCost(undefined); setInteriorRooms({}); setActiveProjectId(null); setActiveProjectName(null); }} onSave={saveProject} onVisit={() => requestVisit(active)} onExport={exportReport} onSchedule={setScheduleInput} onOpenInteriorPage={() => go('interior')} tell={tell} />}
       {page === 'estimation' && <EstimationPage />}
       {page === 'buildconnect' && <BuildConnectPage />}
+      {page === 'professional-dashboard' && <ProfessionalDashboard />}
       {page === 'interior' && <InteriorStudioModal mode="page" open={true} design={design} studioConfig={studioConfig} initialRoomConfigs={interiorRooms} onDesignChange={setDesign} onSaveInterior={(configs, total) => { setInteriorRooms(configs); setInteriorSavedCost(total); tell('Interior design & room budget synced with Building Studio without double-counting.') }} onReturnToDesign={(configs, total) => { setInteriorRooms(configs); setInteriorSavedCost(total); go('studio') }} onCloseCancel={() => go('studio')} />}
       {page === 'discover' && <><Discovery admin={user?.role === 'admin' && !user.demo} favorites={favorites} onSave={favorite} properties={allListings} onOpenStudio={openStudio} onOpen={l => { setActive(l); setModal('detail') }} onScheduleVisit={l => requestVisit(l)} onContactSeller={l => { setActive(l); setModal('detail') }} /><div className="section"><button className="button secondary" onClick={() => go('sales')}>Sales and bookings</button> <button className="button secondary" onClick={() => go('services')}>Property services</button></div></>}
       {page === 'services' && <PropertyServices key={user?.id ?? 'guest'} user={user} properties={allListings} />}
@@ -584,7 +587,7 @@ export default function StudioApp({ initialPage = 'home' }: { initialPage?: stri
         </section>
       )}
       {page === 'sell' && <Sell user={user} demo={demo} updateDemo={updateDemo} tell={tell} signIn={() => openAuth()} onOpenDashboard={() => go('dashboard')} />}
-      {page === 'dashboard' && <SellerDashboard user={user} visits={visits} demo={demo} updateDemo={updateDemo} refresh={refresh} tell={tell} />}
+      {page === 'dashboard' && (user?.role === 'professional' ? <ProfessionalDashboard /> : <SellerDashboard user={user} visits={visits} demo={demo} updateDemo={updateDemo} refresh={refresh} tell={tell} />)}
       {page === 'admin' && <Admin user={user} tell={tell} refresh={refresh} />}
       {page === 'auth' && <section className="auth-page"><AuthPanel initialError={authUrlError} onDone={async (u, target) => { if (u) { setUser(u); if (u.demo) { try { sessionStorage.setItem(DEMO_IDENTITY_KEY, JSON.stringify(u)) } catch { } } } else await refresh(); if (target) { go(target) } else if (u?.role === 'admin') { go('admin') } else if (u?.role === 'seller') { go('sell') } else { location.assign('/') } }} tell={tell} onGoRegister={() => go('sell')} /></section>}
     </main><footer><div className="brand"><BrandWordmark compact /></div><p>Thoughtful beginnings. Better possibilities.</p><span>Telangana, India · Preliminary feasibility only</span><button onClick={() => go('studio')}>Planning coverage & sources <ArrowUpRight size={14} /></button></footer>
@@ -1064,7 +1067,35 @@ function VisitForm({ listing, design, user, onSubmit }: { listing: Listing; desi
 function DocumentUpload({ user, tell, application = false, onPath }: { user: Identity; tell: (s: string) => void; application?: boolean; onPath?: (path: string) => void }) { const [busy, setBusy] = useState(false), [files, setFiles] = useState<{ name: string; path: string }[]>([]); return <div className="document-upload"><div><Upload size={22} /><h3>{application ? 'Authority verification document' : 'Private survey documents'}</h3><p>PDF, JPG or PNG · maximum 10 MB. {application ? 'Visible to administrators for this application.' : 'Only your account can access these files.'}</p></div><label className="button secondary">{busy ? 'Uploading…' : 'Choose document'}<input type="file" disabled={busy} accept="application/pdf,image/png,image/jpeg" onChange={async e => { const file = e.target.files?.[0]; if (!file) return; if (file.size > 10485760 || !['application/pdf', 'image/png', 'image/jpeg'].includes(file.type)) { tell('Choose a PDF, PNG or JPG under 10 MB.'); return } if (user.demo || !configured) { tell('Local mode does not upload documents. Configure Supabase in .env.local to store files privately.'); return } setBusy(true); try { const path = `${user.id}/${application ? 'verification' : 'surveys'}/${crypto.randomUUID()}.${file.name.split('.').pop()}`; const { error } = await browserDb().storage.from('private-documents').upload(path, file); if (error) throw error; setFiles([...files, { name: file.name, path }]); onPath?.(path); tell('Document uploaded privately. No measurements have been extracted.') } catch (e) { tell(`Upload failed: ${(e as Error).message}`) } finally { setBusy(false); e.target.value = '' } }} /></label>{files.map(f => <button key={f.path} className="text-button" onClick={async () => { const { data, error } = await browserDb().storage.from('private-documents').createSignedUrl(f.path, 60); if (error) tell(error.message); else window.open(data.signedUrl, '_blank', 'noopener,noreferrer') }}>{f.name} ↗</button>)}</div> }
 function Sell({ user, demo, updateDemo, tell, signIn, onOpenDashboard }: { user: Identity | null; demo: DemoData; updateDemo: (d: DemoData) => void; tell: (s: string) => void; signIn: () => void; onOpenDashboard: () => void }) {
   const [path, setPath] = useState(''), [busy, setBusy] = useState(false);
+  const [regChoice, setRegChoice] = useState<'select' | 'seller' | 'others'>('select');
   const isApprovedSeller = Boolean(user && (user.role === 'seller' || user.role === 'admin'));
+  if (!isApprovedSeller && regChoice === 'others') {
+    return (
+      <section className="section page-section sell-page">
+        <div>
+          <button
+            type="button"
+            onClick={() => setRegChoice('select')}
+            className="mb-4 inline-flex items-center gap-1.5 rounded-xl border border-[#E6DEC8] bg-white px-3.5 py-2 text-xs font-semibold text-[#926C15] hover:border-[#926C15]"
+          >
+            ← Back to Who are you?
+          </button>
+          <span className="eyebrow">BUILDCONNECT PROFESSIONAL NETWORK</span>
+          <h1>Partner with RealHouz.<br />Grow your projects.</h1>
+          <p className="lead">Register as a Builder, Architect, Interior Designer, or Material Vendor.<br />Select your category from the dropdown and complete your verification.</p>
+          <div className="sell-steps">
+            {[['01', 'Choose category & fill details', 'Select your profession from the dropdown and enter your credentials.'], ['02', 'Upload verification documents', 'Provide identity, qualification, and business certificates securely.'], ['03', 'Admin approval & live profile', 'Once approved, sign in via Others to manage enquiries and quotations.']].map(([n, t, p]) => <div key={n}><span>{n}</span><div><h3>{t}</h3><p>{p}</p></div></div>)}
+          </div>
+          <div className="notice">Every professional registration starts as Pending. Sign in and BuildConnect listing access are activated only after admin approval.</div>
+        </div>
+        <ProfessionalRegistrationFlow
+          onBack={() => setRegChoice('select')}
+          onSignIn={signIn}
+          tell={tell}
+        />
+      </section>
+    );
+  }
   return <section className="section page-section sell-page">
     <div>
       <span className="eyebrow">GOOD CONNECTIONS START WITH TRUST</span>
@@ -1075,7 +1106,81 @@ function Sell({ user, demo, updateDemo, tell, signIn, onOpenDashboard }: { user:
       </div>
       <div className="notice">Every seller registration starts as Pending. Sign in and listing access are activated only after admin approval.</div>
     </div>
-    {!isApprovedSeller ? <SellerRegistrationCard onSignIn={signIn} tell={tell} /> : <div className="application-card">
+    {!isApprovedSeller ? (
+      regChoice === 'select' ? (
+        <div className="application-card space-y-5">
+          <div className="border-b border-[#E6DEC8] pb-4">
+            <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#926C15]">
+              Registration Selection
+            </span>
+            <h2 className="!mb-0 mt-1 text-2xl font-bold text-[#1C1710]">Who are you?</h2>
+            <p className="muted !mb-0 mt-1">
+              Choose how you would like to partner with RealHouz.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setRegChoice('seller')}
+              className="group flex flex-col justify-between rounded-2xl border-2 border-[#E6DEC8] bg-[#FBF8F1] p-5 text-left transition hover:border-[#926C15] hover:bg-[#F5EFE0]/60"
+            >
+              <div>
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#926C15] text-lg text-white">
+                  🏡
+                </span>
+                <h3 className="mt-3 text-base font-bold text-[#1C1710] group-hover:text-[#926C15]">
+                  Sell a Property
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#4F4535]">
+                  For property owners who want to sell their properties.
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-[#926C15]">
+                Continue as Property Owner <ArrowRight size={14} />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setRegChoice('others')}
+              className="group flex flex-col justify-between rounded-2xl border-2 border-[#E6DEC8] bg-[#FBF8F1] p-5 text-left transition hover:border-[#926C15] hover:bg-[#F5EFE0]/60"
+            >
+              <div>
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#16120B] text-lg text-[#DBB42C]">
+                  🏗️
+                </span>
+                <h3 className="mt-3 text-base font-bold text-[#1C1710] group-hover:text-[#926C15]">
+                  Others
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#4F4535]">
+                  For construction professionals who want to register their services on RealHouz.
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-[#926C15]">
+                Register as a Professional <ArrowRight size={14} />
+              </span>
+            </button>
+          </div>
+          <div className="border-t border-[#E6DEC8] pt-3 text-xs text-[#6B5E48]">
+            Already approved?{' '}
+            <button type="button" onClick={signIn} className="font-bold text-[#926C15] hover:underline">
+              Sign in via Others →
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={() => setRegChoice('select')}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DEC8] bg-white px-3.5 py-2 text-xs font-semibold text-[#926C15] hover:border-[#926C15]"
+          >
+            ← Back to Who are you?
+          </button>
+          <SellerRegistrationCard onSignIn={signIn} tell={tell} />
+        </div>
+      )
+    ) : <div className="application-card">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DEC8] pb-3">
         <div>
           <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#926C15]">Verified Seller Account</span>

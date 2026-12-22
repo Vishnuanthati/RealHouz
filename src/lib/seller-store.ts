@@ -60,6 +60,7 @@ export interface EmailNotificationMeta {
 export interface SellerRegistrationRecord {
   id: string;
   name: string;
+  username?: string;
   phone: string;
   email: string;
   passwordHash: string;
@@ -82,6 +83,7 @@ export interface SellerRegistrationRecord {
 export interface AdminSellerRegistrationDTO {
   id: string;
   name: string;
+  username?: string;
   phone: string;
   email: string;
   location: string;
@@ -157,6 +159,7 @@ export function toAdminRegistrationDTO(
   return {
     id: record.id,
     name: record.name,
+    username: record.username,
     phone: record.phone,
     email: record.email,
     location: record.location,
@@ -194,6 +197,7 @@ export function findSellerById(id: string): SellerRegistrationRecord | undefined
 
 export async function createSellerRegistration(input: {
   name: string;
+  username?: string;
   phone: string;
   email: string;
   passwordHash: string;
@@ -245,6 +249,7 @@ export async function createSellerRegistration(input: {
   const record: SellerRegistrationRecord = {
     id,
     name: input.name.trim(),
+    username: input.username?.trim() || undefined,
     phone: input.phone.trim(),
     email: normalizedEmail,
     passwordHash: input.passwordHash,

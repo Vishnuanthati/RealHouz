@@ -10,6 +10,7 @@ import {
   revokeUnusedResetTokens,
 } from '@/lib/password-reset-store';
 import { findSellerByEmail } from '@/lib/seller-store';
+import { findProfessionalByEmail } from '@/lib/professional-store';
 import { adminDb, hasSupabaseAdmin } from '@/lib/supabase-admin';
 import { findUserByEmail, normalizeEmail } from '@/lib/user-store';
 
@@ -71,7 +72,11 @@ export async function POST(req: Request) {
       accountEligible = email === adminEmail;
     } else if (role === 'seller') {
       const seller = findSellerByEmail(email);
-      accountEligible = Boolean(seller && seller.status !== 'Declined');
+      const professional = findProfessionalByEmail(email);
+      accountEligible = Boolean(
+        (seller && seller.status !== 'Declined') ||
+          (professional && professional.status !== 'Rejected')
+      );
     } else {
       const existingUser = findUserByEmail(email);
       if (existingUser) {

@@ -9,6 +9,7 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 const registerSchema = z
   .object({
     name: z.string().trim().min(2, 'Enter your full name as mentioned on the Aadhaar card.').max(120),
+    username: z.string().trim().min(3, 'Username must be at least 3 characters.').max(60).optional().or(z.literal('')),
     phone: z
       .string()
       .trim()
@@ -38,6 +39,7 @@ export async function POST(req: Request) {
 
     const parsed = registerSchema.safeParse({
       name: String(form.get('name') ?? ''),
+      username: String(form.get('username') ?? ''),
       phone: String(form.get('phone') ?? ''),
       email: String(form.get('email') ?? ''),
       password: String(form.get('password') ?? ''),
@@ -77,6 +79,7 @@ export async function POST(req: Request) {
     const passwordHash = hashPassword(parsed.data.password);
     const registration = await createSellerRegistration({
       name: parsed.data.name,
+      username: parsed.data.username || undefined,
       phone: parsed.data.phone,
       email: parsed.data.email,
       passwordHash,

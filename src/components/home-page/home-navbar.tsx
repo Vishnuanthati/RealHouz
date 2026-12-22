@@ -15,7 +15,7 @@ const HOME_DROPDOWN_ITEMS = [
 ];
 
 const POST_BUY_LINKS = [
-  { label: 'Sell a Property', href: '/sell' },
+  { label: 'Join RealHouz', href: '/sell' },
   { label: 'Building Studio', href: '/studio' },
   { label: 'Compare', href: '/compare' },
 ];
