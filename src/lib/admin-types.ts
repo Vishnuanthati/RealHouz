@@ -686,25 +686,56 @@ export const COMPLAINT_CATEGORIES_14 = [
 
 export type ComplaintCategory14 = (typeof COMPLAINT_CATEGORIES_14)[number];
 
+export const PROFESSIONAL_SUPPORT_CATEGORIES = [
+  'Login & Authentication',
+  'Profile Problems',
+  'Document Upload Problems',
+  'Service Listing Issues',
+  'Quotation Requests',
+  'Payment & Pricing',
+  'Notifications & Emails',
+  'Dashboard Errors',
+  'Technical / Application Bugs',
+  'Other',
+] as const;
+
+export type ProfessionalSupportCategory = (typeof PROFESSIONAL_SUPPORT_CATEGORIES)[number];
+
 export type SupportTicketStatus =
+  | 'Submitted'
+  | 'Under Review'
   | 'Open'
   | 'In Progress'
   | 'Awaiting Response'
+  | 'Waiting for Professional'
   | 'Resolved'
   | 'Rejected'
   | 'Closed'
   | 'Reopened';
+
+export interface SupportTicketAttachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  url: string;
+}
 
 export interface SupportTicketRecord {
   id: string;
   requesterId: string;
   requesterName: string;
   requesterEmail: string;
-  requesterRole: 'buyer' | 'seller' | 'guest';
-  category: ComplaintCategory14;
+  requesterRole: 'buyer' | 'seller' | 'professional' | 'guest';
+  professionalRegistrationId?: string;
+  firmName?: string;
+  relatedModule?: string;
+  additionalComments?: string;
+  category: ComplaintCategory14 | ProfessionalSupportCategory;
   subject: string;
   description: string;
   evidenceFiles: string[];
+  attachmentRefs?: SupportTicketAttachment[];
   priority: 'Low' | 'Medium' | 'High' | 'Critical';
   assignedAdmin?: string;
   status: SupportTicketStatus;
@@ -712,8 +743,9 @@ export interface SupportTicketRecord {
   conversation: Array<{
     id: string;
     senderName: string;
-    senderRole: 'user' | 'admin';
+    senderRole: 'user' | 'professional' | 'admin';
     message: string;
+    attachmentRefs?: SupportTicketAttachment[];
     timestamp: string;
   }>;
   internalNotes: Array<{

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hasAdminPermission } from '@/lib/admin-rbac';
+import { createProfessionalNotification } from '@/lib/professional-store';
 import {
   appendAdminActivityLog,
   createDatabaseBackup,
@@ -409,6 +410,24 @@ export async function POST(req: Request) {
     }
     const updated = updateSupportTicketByAdmin(p.ticketId, p, admin);
     if (!updated) return NextResponse.json({ error: 'Ticket not found.' }, { status: 404 });
+
+    if ((p.replyMessage || p.status) && updated.requesterRole === 'professional') {
+      const notifTitle =
+        updated.status === 'Resolved'
+          ? `Support Ticket ${updated.id} Resolved`
+          : p.replyMessage
+            ? `Admin Reply on Ticket ${updated.id}`
+            : `Support Ticket ${updated.id} Status: ${updated.status}`;
+      const notifMsg = p.replyMessage
+        ? p.replyMessage
+        : `Your support ticket "${updated.subject}" status changed to ${updated.status}.`;
+      createProfessionalNotification({
+        professionalId: updated.requesterId,
+        title: notifTitle,
+        message: notifMsg,
+        type: 'system',
+      });
+    }
 
     if ((p.replyMessage || p.status === 'Resolved') && updated.requesterEmail) {
       createPlatformNotification(

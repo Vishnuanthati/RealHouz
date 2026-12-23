@@ -330,7 +330,7 @@ export async function sendTransactionalEmail(params: {
   subject: string;
   text: string;
   html?: string;
-}): Promise<{ status: 'sent' | 'failed' | 'unconfigured'; provider: string; error?: string }> {
+}): Promise<{ status: 'sent' | 'failed' | 'unconfigured'; provider: string; messageId?: string; error?: string }> {
   const fromAddress = (
     process.env.EMAIL_FROM ||
     process.env.SMTP_FROM ||
@@ -359,7 +359,16 @@ export async function sendTransactionalEmail(params: {
         const body = await res.text();
         throw new Error(`Resend HTTP ${res.status}: ${body.slice(0, 180)}`);
       }
-      return { status: 'sent', provider: 'resend' };
+      const responseBody = await res.text();
+      let messageId: string | undefined;
+      if (responseBody) {
+        try {
+          messageId = (JSON.parse(responseBody) as { id?: string }).id;
+        } catch {
+          // A successful delivery does not depend on optional provider metadata.
+        }
+      }
+      return { status: 'sent', provider: 'resend', messageId };
     } catch (err) {
       return {
         status: 'failed',
@@ -397,7 +406,7 @@ export async function sendTransactionalEmail(params: {
             },
           });
 
-      await transporter.sendMail({
+      const info = await transporter.sendMail({
         from: fromAddress,
         to: params.to,
         subject: params.subject,
@@ -405,7 +414,7 @@ export async function sendTransactionalEmail(params: {
         ...(params.html ? { html: params.html } : {}),
       });
 
-      return { status: 'sent', provider: 'smtp' };
+      return { status: 'sent', provider: 'smtp', messageId: info?.messageId };
     } catch (err) {
       return {
         status: 'failed',
@@ -603,26 +612,40 @@ export async function sendProfessionalAcknowledgementEmail(params: {
   });
 }
 
+export function buildProfessionalApprovalEmailContent(params: {
+  professionalName: string;
+  categoryLabel: string;
+  specialization: string;
+  registrationId?: string;
+}) {
+  const subject = 'Professional Registration Approved – RealHouz';
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const paragraphs = [
+    `Dear ${params.professionalName},`,
+    'Congratulations! Your registration request has been successfully verified and approved by the RealHouz administrator.',
+    'Your account is now active. You can sign in to the RealHouz Professional Dashboard using your registered email address and your existing password (select Others → Professional).',
+    `Next Steps: Complete your service availability, review quotation requests, and manage your BuildConnect profile under ${params.categoryLabel} (${params.specialization}).`,
+    'Welcome to the RealHouz professional network!',
+  ];
+  const text = `${paragraphs.join('\n\n')}${params.registrationId ? `\n\nRegistration ID: ${params.registrationId}` : ''}\nDashboard: ${siteUrl}/professional-dashboard\n\nRegards,\nRealHouz Team`;
+  const html = buildBrandedRealHouzHtml({
+    title: 'Professional Registration Approved',
+    paragraphs,
+    ctaLabel: 'Open Professional Dashboard',
+    ctaUrl: `${siteUrl}/professional-dashboard`,
+    callout: `Active on BuildConnect · ${params.categoryLabel} (${params.specialization})${params.registrationId ? ` · ${params.registrationId}` : ''}`,
+  });
+  return { subject, text, html };
+}
+
 export async function sendProfessionalApprovalEmail(params: {
   to: string;
   professionalName: string;
   categoryLabel: string;
   specialization: string;
+  registrationId?: string;
 }): Promise<EmailNotificationMeta> {
-  const subject = 'Professional Registration Approved – RealHouz';
-  const paragraphs = [
-    `Dear ${params.professionalName},`,
-    'Congratulations! Your registration request has been successfully verified and accepted by the RealHouz admin.',
-    'Your account has been activated, and you can now sign in to the RealHouz website using your registered email address and password.',
-    `Your professional profile is now available on BuildConnect under the ${params.categoryLabel} and ${params.specialization} sections.`,
-    'Welcome to the RealHouz professional network!',
-  ];
-  const text = `${paragraphs.join('\n\n')}\n\nRegards,\nRealHouz Team`;
-  const html = buildBrandedRealHouzHtml({
-    title: 'Professional Registration Approved',
-    paragraphs,
-    callout: `Active on BuildConnect · ${params.categoryLabel} (${params.specialization})`,
-  });
+  const { subject, text, html } = buildProfessionalApprovalEmailContent(params);
   return deliverEmail({
     to: params.to,
     subject,
@@ -632,24 +655,34 @@ export async function sendProfessionalApprovalEmail(params: {
   });
 }
 
+export function buildProfessionalRejectionEmailContent(params: {
+  professionalName: string;
+  reason: string;
+  registrationId?: string;
+}) {
+  const subject = 'Professional Registration Update – RealHouz';
+  const paragraphs = [
+    `Dear ${params.professionalName},`,
+    'Thank you for your interest in joining the RealHouz BuildConnect professional network.',
+    'After reviewing your submitted details and verification documents, we regret to inform you that your professional registration request has not been approved at this time.',
+    'If you believe this decision was made in error or would like further clarification, please contact our verification support team.',
+  ];
+  const text = `${paragraphs[0]}\n\n${paragraphs[1]}\n\n${paragraphs[2]}\n\nReason: ${params.reason}${params.registrationId ? `\nRegistration ID: ${params.registrationId}` : ''}\n\n${paragraphs[3]}\n\nRegards,\nRealHouz Team`;
+  const html = buildBrandedRealHouzHtml({
+    title: 'Professional Registration Update',
+    paragraphs,
+    callout: `${params.registrationId ? `Registration ID: ${params.registrationId} · ` : ''}Reason: ${params.reason}`,
+  });
+  return { subject, text, html };
+}
+
 export async function sendProfessionalRejectionEmail(params: {
   to: string;
   professionalName: string;
   reason: string;
+  registrationId?: string;
 }): Promise<EmailNotificationMeta> {
-  const subject = 'Professional Registration Declined – RealHouz';
-  const paragraphs = [
-    `Dear ${params.professionalName},`,
-    'Thank you for your interest in joining RealHouz.',
-    'We regret to inform you that your professional registration request has been declined after reviewing your submitted details and documents.',
-    'Please contact our support team if you require further assistance.',
-  ];
-  const text = `${paragraphs[0]}\n\n${paragraphs[1]}\n\n${paragraphs[2]}\n\nReason: ${params.reason}\n\n${paragraphs[3]}\n\nRegards,\nRealHouz Team`;
-  const html = buildBrandedRealHouzHtml({
-    title: 'Professional Registration Declined',
-    paragraphs,
-    callout: `Reason: ${params.reason}`,
-  });
+  const { subject, text, html } = buildProfessionalRejectionEmailContent(params);
   return deliverEmail({
     to: params.to,
     subject,
@@ -659,28 +692,48 @@ export async function sendProfessionalRejectionEmail(params: {
   });
 }
 
-export async function sendProfessionalAdditionalDocsEmail(params: {
-  to: string;
+export function buildProfessionalAdditionalDocsEmailContent(params: {
   professionalName: string;
   requiredInfo: string;
   registrationId?: string;
-}): Promise<EmailNotificationMeta> {
-  const subject = 'Additional Documents Required – RealHouz';
+  documentsRequired?: string[];
+  reason?: string;
+  instructions?: string;
+  deadline?: string;
+}) {
+  const subject = 'Additional Documents Required for Verification – RealHouz';
+  const docsList = params.documentsRequired?.length
+    ? `Documents Required: ${params.documentsRequired.join(', ')}`
+    : undefined;
   const paragraphs = [
     `Dear ${params.professionalName},`,
-    'We are currently reviewing your professional registration request.',
-    'Please provide the following additional documents or information to complete the verification process:',
-    params.requiredInfo,
-    'You will be notified once the verification process has been completed.',
+    'We are currently reviewing your RealHouz BuildConnect professional registration request.',
+    'To complete your verification, please submit the following additional documents:',
+    ...(docsList ? [docsList] : []),
+    ...(params.reason ? [`Reason: ${params.reason}`] : []),
+    ...(params.instructions ? [`Instructions: ${params.instructions}`] : []),
+    ...(!docsList && !params.reason ? [params.requiredInfo] : []),
+    ...(params.deadline ? [`Please submit the requested documents by: ${params.deadline}.`] : []),
+    'You will be notified once the verification review is completed.',
   ];
   const text = `${paragraphs.join('\n\n')}\n\nRegards,\nRealHouz Team`;
   const html = buildBrandedRealHouzHtml({
     title: 'Additional Documents Required',
     paragraphs,
     callout: params.registrationId
-      ? `Registration ID: ${params.registrationId} · Required: ${params.requiredInfo}`
-      : `Required: ${params.requiredInfo}`,
+      ? `Registration ID: ${params.registrationId} · ${docsList || params.requiredInfo}${params.deadline ? ` · Deadline: ${params.deadline}` : ''}`
+      : `${docsList || params.requiredInfo}`,
   });
+  return { subject, text, html };
+}
+
+export async function sendProfessionalAdditionalDocsEmail(params: {
+  to: string;
+  professionalName: string;
+  requiredInfo: string;
+  registrationId?: string;
+}): Promise<EmailNotificationMeta> {
+  const { subject, text, html } = buildProfessionalAdditionalDocsEmailContent(params);
   return deliverEmail({
     to: params.to,
     subject,
@@ -688,6 +741,38 @@ export async function sendProfessionalAdditionalDocsEmail(params: {
     html,
     outboxMeta: { type: 'professional_additional_docs', requiredInfo: params.requiredInfo },
   });
+}
+
+export function buildProfessionalCorrectionsEmailContent(params: {
+  professionalName: string;
+  registrationId?: string;
+  correctionCategory?: string;
+  fieldsRequiringCorrection?: string[];
+  reason: string;
+  instructions?: string;
+  deadline?: string;
+}) {
+  const subject = 'Corrections Required for Your Registration – RealHouz';
+  const fieldsText = params.fieldsRequiringCorrection?.length
+    ? `Fields Requiring Correction: ${params.fieldsRequiringCorrection.join(', ')}`
+    : undefined;
+  const paragraphs = [
+    `Dear ${params.professionalName},`,
+    'During our review of your RealHouz BuildConnect registration, we identified details that need correction before approval.',
+    ...(params.correctionCategory ? [`Correction Category: ${params.correctionCategory}`] : []),
+    ...(fieldsText ? [fieldsText] : []),
+    `Reason for Correction: ${params.reason}`,
+    ...(params.instructions ? [`Instructions: ${params.instructions}`] : []),
+    ...(params.deadline ? [`Please complete these corrections by: ${params.deadline}.`] : []),
+    'Once updated, our verification team will continue reviewing your application.',
+  ];
+  const text = `${paragraphs.join('\n\n')}\n\nRegards,\nRealHouz Team`;
+  const html = buildBrandedRealHouzHtml({
+    title: 'Registration Corrections Required',
+    paragraphs,
+    callout: `${params.registrationId ? `Registration ID: ${params.registrationId} · ` : ''}${params.correctionCategory || 'Application Corrections'}${params.deadline ? ` · Deadline: ${params.deadline}` : ''}`,
+  });
+  return { subject, text, html };
 }
 
 export async function sendQuotationRequestEmail(params: {

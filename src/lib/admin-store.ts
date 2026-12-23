@@ -2088,36 +2088,51 @@ export function createSupportTicket(input: {
   requesterId: string;
   requesterName: string;
   requesterEmail: string;
-  requesterRole?: 'buyer' | 'seller' | 'guest';
+  requesterRole?: 'buyer' | 'seller' | 'professional' | 'guest';
+  professionalRegistrationId?: string;
+  firmName?: string;
+  relatedModule?: string;
+  additionalComments?: string;
   category: SupportTicketRecord['category'];
   subject: string;
   description: string;
   priority?: SupportTicketRecord['priority'];
+  status?: SupportTicketRecord['status'];
   evidenceFiles?: string[];
+  attachmentRefs?: SupportTicketRecord['attachmentRefs'];
 }): SupportTicketRecord {
   const list = listSupportTickets();
   const now = new Date().toISOString();
+  const isPro = input.requesterRole === 'professional';
   const ticket: SupportTicketRecord = {
     id: `TKT-${Date.now().toString(36).toUpperCase().slice(-5)}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
     requesterId: input.requesterId,
     requesterName: input.requesterName.trim(),
     requesterEmail: input.requesterEmail.trim().toLowerCase(),
     requesterRole: input.requesterRole || 'buyer',
+    ...(input.professionalRegistrationId ? { professionalRegistrationId: input.professionalRegistrationId } : {}),
+    ...(input.firmName ? { firmName: input.firmName } : {}),
+    ...(input.relatedModule ? { relatedModule: input.relatedModule } : {}),
+    ...(input.additionalComments ? { additionalComments: input.additionalComments } : {}),
     category: input.category,
     subject: input.subject.trim(),
     description: input.description.trim(),
     evidenceFiles: input.evidenceFiles ?? [],
+    attachmentRefs: input.attachmentRefs ?? [],
     priority:
       input.priority ||
       (input.category === 'Fake property listing' || input.category === 'Payment issue' ? 'High' : 'Medium'),
-    status: 'Open',
+    status: input.status || (isPro ? 'Submitted' : 'Open'),
     escalated: false,
     conversation: [
       {
         id: crypto.randomUUID(),
         senderName: input.requesterName.trim(),
-        senderRole: 'user',
-        message: input.description.trim(),
+        senderRole: isPro ? 'professional' : 'user',
+        message: input.additionalComments
+          ? `${input.description.trim()}\n\nAdditional Comments: ${input.additionalComments.trim()}`
+          : input.description.trim(),
+        ...(input.attachmentRefs?.length ? { attachmentRefs: input.attachmentRefs } : {}),
         timestamp: now,
       },
     ],
@@ -2128,6 +2143,44 @@ export function createSupportTicket(input: {
   list.unshift(ticket);
   writeJson(FILES.tickets, list);
   return ticket;
+}
+
+export function addProfessionalReplyToTicket(input: {
+  ticketId: string;
+  professionalId: string;
+  professionalName: string;
+  message: string;
+}): SupportTicketRecord | null {
+  const list = listSupportTickets();
+  const idx = list.findIndex(
+    (t) => t.id === input.ticketId && t.requesterId === input.professionalId
+  );
+  if (idx < 0) return null;
+  const cur = list[idx];
+  const now = new Date().toISOString();
+  const nextStatus: SupportTicketRecord['status'] =
+    cur.status === 'Waiting for Professional' || cur.status === 'Awaiting Response'
+      ? 'Under Review'
+      : cur.status === 'Resolved' || cur.status === 'Closed'
+        ? 'Reopened'
+        : cur.status;
+  list[idx] = {
+    ...cur,
+    status: nextStatus,
+    conversation: [
+      ...cur.conversation,
+      {
+        id: crypto.randomUUID(),
+        senderName: input.professionalName,
+        senderRole: 'professional',
+        message: input.message.trim(),
+        timestamp: now,
+      },
+    ],
+    updatedAt: now,
+  };
+  writeJson(FILES.tickets, list);
+  return list[idx];
 }
 
 export function updateSupportTicketByAdmin(

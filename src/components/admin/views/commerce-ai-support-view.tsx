@@ -689,20 +689,30 @@ export default function CommerceAiSupportView({
           </div>
 
           <div className="flex flex-wrap gap-1.5 rounded-2xl border border-[#E6DEC8] bg-white p-3.5">
-            {['All', 'Open', 'In Progress', 'Awaiting Response', 'Resolved', 'Rejected', 'Closed', 'Reopened'].map(
-              (st) => (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setTicketStatusFilter(st)}
-                  className={`rounded-lg px-3 py-1 text-xs font-semibold ${
-                    ticketStatusFilter === st ? 'bg-[#926C15] text-white' : 'bg-[#FBF8F1] text-[#4F4535]'
-                  }`}
-                >
-                  {st}
-                </button>
-              )
-            )}
+            {[
+              'All',
+              'Submitted',
+              'Under Review',
+              'Open',
+              'In Progress',
+              'Waiting for Professional',
+              'Awaiting Response',
+              'Resolved',
+              'Rejected',
+              'Closed',
+              'Reopened',
+            ].map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setTicketStatusFilter(st)}
+                className={`rounded-lg px-3 py-1 text-xs font-semibold ${
+                  ticketStatusFilter === st ? 'bg-[#926C15] text-white' : 'bg-[#FBF8F1] text-[#4F4535]'
+                }`}
+              >
+                {st}
+              </button>
+            ))}
           </div>
 
           {tickets.filter((t) => ticketStatusFilter === 'All' || t.status === ticketStatusFilter).length === 0 ? (
@@ -710,51 +720,88 @@ export default function CommerceAiSupportView({
               No support tickets in this status queue.
             </div>
           ) : (
-            <div className="space-y-3">
-              {tickets
-                .filter((t) => ticketStatusFilter === 'All' || t.status === ticketStatusFilter)
-                .map((t) => (
-                  <article
-                    key={t.id}
-                    className="rounded-2xl border border-[#E6DEC8] bg-white p-4 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs"
-                  >
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-bold text-[#926C15]">{t.id}</span>
-                        <span className="font-bold text-sm text-[#1C1710]">{t.subject}</span>
-                        <span
-                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
-                            t.priority === 'Critical' || t.priority === 'High'
-                              ? 'bg-red-100 text-red-900'
-                              : 'bg-[#F5EFE0] text-[#926C15]'
-                          }`}
-                        >
-                          {t.priority}
-                        </span>
-                        <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[10.5px] font-bold">
-                          {t.status}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[#4F4535] line-clamp-2">{t.description}</p>
-                      <div className="mt-1 text-[11px] text-[#6B5E48]">
-                        {t.category} · From: {t.requesterName} ({t.requesterEmail}) · Assigned:{' '}
-                        <strong>{t.assignedAdmin || 'Unassigned'}</strong>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveTicket(t);
-                        setTicketReply('');
-                        setTicketInternalNote('');
-                      }}
-                      className="rounded-xl bg-[#926C15] px-3.5 py-2 font-semibold text-white"
-                    >
-                      Manage &amp; Respond
-                    </button>
-                  </article>
-                ))}
+            <div className="overflow-x-auto rounded-2xl border border-[#E6DEC8] bg-white shadow-xs">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[#E6DEC8] bg-[#F5EFE0] text-[11px] font-bold uppercase text-[#5C4A26]">
+                  <tr>
+                    <th className="p-3">Ticket ID</th>
+                    <th className="p-3">Professional / Firm</th>
+                    <th className="p-3">Reg. ID</th>
+                    <th className="p-3">Registered Email</th>
+                    <th className="p-3">Issue Category</th>
+                    <th className="p-3">Subject</th>
+                    <th className="p-3">Priority</th>
+                    <th className="p-3">Submitted Date</th>
+                    <th className="p-3">Status</th>
+                    <th className="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E6DEC8]/70">
+                  {tickets
+                    .filter((t) => ticketStatusFilter === 'All' || t.status === ticketStatusFilter)
+                    .map((t) => (
+                      <tr key={t.id} className="hover:bg-[#FBF8F1]">
+                        <td className="p-3 font-mono font-bold text-[#926C15]">{t.id}</td>
+                        <td className="p-3">
+                          <div className="font-bold text-[#1C1710]">
+                            {t.firmName || t.requesterName}
+                          </div>
+                          <div className="text-[11px] text-[#6B5E48]">
+                            {t.requesterName} ({t.requesterRole})
+                          </div>
+                        </td>
+                        <td className="p-3 font-mono text-[11px] text-[#926C15]">
+                          {t.professionalRegistrationId || '—'}
+                        </td>
+                        <td className="p-3 text-[#4F4535]">{t.requesterEmail}</td>
+                        <td className="p-3">
+                          <div>{t.category}</div>
+                          {t.relatedModule && (
+                            <div className="text-[11px] text-[#6B5E48]">{t.relatedModule}</div>
+                          )}
+                        </td>
+                        <td className="max-w-xs p-3">
+                          <div className="font-semibold text-[#1C1710]">{t.subject}</div>
+                          <div className="line-clamp-1 text-[11px] text-[#6B5E48]">
+                            {t.description}
+                          </div>
+                        </td>
+                        <td className="p-3">
+                          <span
+                            className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                              t.priority === 'Critical' || t.priority === 'High'
+                                ? 'bg-red-100 text-red-900'
+                                : 'bg-[#F5EFE0] text-[#926C15]'
+                            }`}
+                          >
+                            {t.priority}
+                          </span>
+                        </td>
+                        <td className="p-3 text-[11px] text-[#6B5E48]">
+                          {new Date(t.createdAt).toLocaleDateString('en-IN')}
+                        </td>
+                        <td className="p-3">
+                          <span className="rounded-full bg-[#F5EFE0] px-2.5 py-0.5 text-[10.5px] font-bold text-[#926C15]">
+                            {t.status}
+                          </span>
+                        </td>
+                        <td className="p-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveTicket(t);
+                              setTicketReply('');
+                              setTicketInternalNote('');
+                            }}
+                            className="rounded-xl bg-[#926C15] px-3 py-1.5 font-semibold text-white hover:bg-[#76550F]"
+                          >
+                            View &amp; Manage
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
             </div>
           )}
         </>
@@ -991,13 +1038,22 @@ export default function CommerceAiSupportView({
                   onChange={(e) => setActiveTicket({ ...activeTicket, status: e.target.value as any })}
                   className="mt-1 w-full rounded-lg border border-[#E6DEC8] bg-[#FBF8F1] px-2.5 py-1.5"
                 >
-                  {['Open', 'In Progress', 'Awaiting Response', 'Resolved', 'Rejected', 'Closed', 'Reopened'].map(
-                    (s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    )
-                  )}
+                  {[
+                    'Submitted',
+                    'Under Review',
+                    'Open',
+                    'In Progress',
+                    'Waiting for Professional',
+                    'Awaiting Response',
+                    'Resolved',
+                    'Rejected',
+                    'Closed',
+                    'Reopened',
+                  ].map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label className="font-semibold">
@@ -1031,6 +1087,25 @@ export default function CommerceAiSupportView({
               </label>
             </div>
 
+            {activeTicket.attachmentRefs && activeTicket.attachmentRefs.length > 0 && (
+              <div className="rounded-xl border border-[#E6DEC8] bg-[#FBF8F1] p-3">
+                <div className="font-bold text-[#926C15]">Attachments</div>
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                  {activeTicket.attachmentRefs.map((att) => (
+                    <a
+                      key={att.id}
+                      href={att.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg border border-[#E6DEC8] bg-white px-2.5 py-1 font-semibold text-[#926C15] hover:underline"
+                    >
+                      {att.name}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2 rounded-xl border border-[#E6DEC8] bg-[#FBF8F1] p-3 max-h-48 overflow-y-auto">
               <div className="font-bold text-[#926C15]">Conversation Thread</div>
               {activeTicket.conversation.map((c) => (
@@ -1039,10 +1114,21 @@ export default function CommerceAiSupportView({
                     <span>{c.senderName} ({c.senderRole})</span>
                     <span className="text-[10px] text-[#6B5E48]">{new Date(c.timestamp).toLocaleString('en-IN')}</span>
                   </div>
-                  <p className="mt-1 text-[#4F4535]">{c.message}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-[#4F4535]">{c.message}</p>
                 </div>
               ))}
             </div>
+
+            {activeTicket.internalNotes.length > 0 && (
+              <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+                <div className="font-bold text-amber-900">Internal Admin Notes</div>
+                {activeTicket.internalNotes.map((n) => (
+                  <div key={n.id} className="text-[11px] text-[#4F4535]">
+                    <strong>{n.adminName}</strong> ({new Date(n.timestamp).toLocaleString('en-IN')}): {n.note}
+                  </div>
+                ))}
+              </div>
+            )}
 
             <label className="block font-semibold">
               Reply to Requester (Synchronizes to user notifications &amp; email)
@@ -1065,37 +1151,86 @@ export default function CommerceAiSupportView({
               />
             </label>
 
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveTicket(null)}
-                className="rounded-lg border border-[#E6DEC8] px-4 py-2 font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={async () => {
-                  await postAction(
-                    'governance',
-                    'update_ticket',
-                    {
-                      ticketId: activeTicket.id,
-                      status: activeTicket.status,
-                      priority: activeTicket.priority,
-                      assignedAdmin: activeTicket.assignedAdmin,
-                      replyMessage: ticketReply.trim() || undefined,
-                      internalNote: ticketInternalNote.trim() || undefined,
-                    },
-                    `Updated support ticket ${activeTicket.id}.`
-                  );
-                  setActiveTicket(null);
-                }}
-                className="rounded-lg bg-[#926C15] px-4 py-2 font-semibold text-white"
-              >
-                Save &amp; Send Update
-              </button>
+            <div className="flex flex-wrap justify-between gap-2">
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    await postAction(
+                      'governance',
+                      'update_ticket',
+                      {
+                        ticketId: activeTicket.id,
+                        status: 'Resolved',
+                        priority: activeTicket.priority,
+                        assignedAdmin: activeTicket.assignedAdmin,
+                        replyMessage: ticketReply.trim() || 'Your support ticket has been resolved.',
+                        internalNote: ticketInternalNote.trim() || undefined,
+                      },
+                      `Resolved support ticket ${activeTicket.id}.`
+                    );
+                    setActiveTicket(null);
+                  }}
+                  className="rounded-lg bg-emerald-700 px-3 py-2 font-semibold text-white hover:bg-emerald-800"
+                >
+                  Resolve Ticket
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    await postAction(
+                      'governance',
+                      'update_ticket',
+                      {
+                        ticketId: activeTicket.id,
+                        status: 'Closed',
+                        priority: activeTicket.priority,
+                        assignedAdmin: activeTicket.assignedAdmin,
+                        internalNote: ticketInternalNote.trim() || undefined,
+                      },
+                      `Closed support ticket ${activeTicket.id}.`
+                    );
+                    setActiveTicket(null);
+                  }}
+                  className="rounded-lg border border-[#E6DEC8] bg-[#FBF8F1] px-3 py-2 font-semibold text-[#4F4535]"
+                >
+                  Close Ticket
+                </button>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTicket(null)}
+                  className="rounded-lg border border-[#E6DEC8] px-4 py-2 font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={async () => {
+                    await postAction(
+                      'governance',
+                      'update_ticket',
+                      {
+                        ticketId: activeTicket.id,
+                        status: activeTicket.status,
+                        priority: activeTicket.priority,
+                        assignedAdmin: activeTicket.assignedAdmin,
+                        replyMessage: ticketReply.trim() || undefined,
+                        internalNote: ticketInternalNote.trim() || undefined,
+                      },
+                      `Updated support ticket ${activeTicket.id}.`
+                    );
+                    setActiveTicket(null);
+                  }}
+                  className="rounded-lg bg-[#926C15] px-4 py-2 font-semibold text-white"
+                >
+                  Save &amp; Send Update
+                </button>
+              </div>
             </div>
           </div>
         </div>

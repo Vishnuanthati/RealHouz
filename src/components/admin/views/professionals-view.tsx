@@ -46,6 +46,23 @@ export default function ProfessionalsView({
 }) {
   const [items, setItems] = useState<AdminProfessionalDTO[]>([]);
   const [stats, setStats] = useState<Record<string, number>>({});
+  const [emailLogs, setEmailLogs] = useState<
+    Array<{
+      id: string;
+      recipientEmail: string;
+      subject: string;
+      template: string;
+      relatedProfessionalId?: string;
+      relatedAdminAction?: string;
+      status: 'Pending' | 'Accepted by provider' | 'Failed' | 'Retry Scheduled';
+      provider: string;
+      providerMessageId?: string;
+      errorDetails?: string;
+      sentAt?: string;
+      lastAttemptAt: string;
+      retryCount: number;
+    }>
+  >([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
@@ -64,8 +81,18 @@ export default function ProfessionalsView({
     confirmLabel: string;
     action: 'Reject' | 'Request Additional Documents' | 'Request Corrections' | 'Suspend' | 'Block';
     id: string;
+    proName: string;
+    proFirm?: string;
+    regId: string;
+    email: string;
   } | null>(null);
   const [reasonInput, setReasonInput] = useState('');
+  const [docsSelected, setDocsSelected] = useState<string[]>([]);
+  const [customDocInput, setCustomDocInput] = useState('');
+  const [correctionCategory, setCorrectionCategory] = useState('Profile & Firm Details');
+  const [correctionFields, setCorrectionFields] = useState<string[]>([]);
+  const [instructionsInput, setInstructionsInput] = useState('');
+  const [deadlineInput, setDeadlineInput] = useState('');
 
   const [docPreview, setDocPreview] = useState<{
     proId: string;
@@ -91,6 +118,7 @@ export default function ProfessionalsView({
         const data = await res.json();
         setItems(data.professionals || []);
         setStats(data.stats || {});
+        setEmailLogs(data.emailLogs || []);
       }
     } finally {
       setLoading(false);
@@ -145,7 +173,18 @@ export default function ProfessionalsView({
         notify(data.error || 'Action failed.');
         return;
       }
-      notify(successMsg);
+      let finalMsg = successMsg;
+      if (data.deduplicated) {
+        finalMsg = `${successMsg} Duplicate email prevented (already sent recently).`;
+      } else if (data.emailNotification) {
+        const em = data.emailNotification;
+        if (em.status === 'sent') {
+          finalMsg = `${successMsg} Email accepted by provider (${em.provider}${em.messageId ? `, ID: ${em.messageId}` : ''}).`;
+        } else if (em.status === 'failed') {
+          finalMsg = `${successMsg} Warning: Email delivery failed (${em.error || 'Provider error'}). You can retry from the Email Log.`;
+        }
+      }
+      notify(finalMsg);
       await load();
       await onRefreshBadges();
       if (detail && data.professional && detail.id === data.professional.id) {
@@ -321,6 +360,42 @@ export default function ProfessionalsView({
                       <div className="mt-0.5 text-[10px] text-[#6B5E48]">
                         Account: {p.accountStatus}
                       </div>
+                      {p.emailNotification && (
+                        <div className="mt-1 flex flex-wrap items-center gap-1">
+                          <span
+                            className={`inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                              p.emailNotification.status === 'sent'
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : 'bg-red-50 text-red-700'
+                            }`}
+                          >
+                            Email:{' '}
+                            {p.emailNotification.deliveryState ||
+                              (p.emailNotification.status === 'sent'
+                                ? 'Accepted by provider'
+                                : 'Failed')}
+                          </span>
+                          {p.emailNotification.status === 'failed' && p.emailNotification.logId && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void runAction(
+                                  {
+                                    id: p.id,
+                                    action: 'Retry Email',
+                                    emailLogId: p.emailNotification?.logId,
+                                  },
+                                  `Retried email to ${p.email}.`
+                                )
+                              }
+                              className="rounded bg-[#926C15] px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-[#76550F]"
+                            >
+                              Retry
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-[#6B5E48]">
                       {new Date(p.createdAt).toLocaleDateString()}
@@ -556,6 +631,68 @@ export default function ProfessionalsView({
                   ))}
                 </div>
               </div>
+
+              {/* Email Delivery & Retry Log */}
+              <div>
+                <h3 className="font-bold text-[#1C1710]">Email Delivery &amp; Retry Log</h3>
+                <div className="mt-2 space-y-1.5">
+                  {emailLogs.filter((l) => l.relatedProfessionalId === detail.id).length === 0 ? (
+                    <p className="text-[11px] text-[#6B5E48]">
+                      No tracked email notifications sent for this registration yet.
+                    </p>
+                  ) : (
+                    emailLogs
+                      .filter((l) => l.relatedProfessionalId === detail.id)
+                      .map((log) => (
+                        <div
+                          key={log.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E6DEC8] bg-[#FBF8F1] px-3 py-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                  log.status === 'Accepted by provider'
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : log.status === 'Failed'
+                                      ? 'bg-red-100 text-red-800'
+                                      : 'bg-amber-100 text-amber-800'
+                                }`}
+                              >
+                                {log.status}
+                              </span>
+                              <strong className="text-[#1C1710]">{log.subject}</strong>
+                            </div>
+                            <div className="mt-0.5 text-[11px] text-[#6B5E48]">
+                              To: {log.recipientEmail} · Provider: {log.provider}
+                              {log.providerMessageId ? ` · MsgID: ${log.providerMessageId}` : ''} · Retries: {log.retryCount}
+                            </div>
+                            {log.errorDetails && (
+                              <div className="mt-0.5 text-[11px] font-semibold text-red-700">
+                                Error: {log.errorDetails}
+                              </div>
+                            )}
+                          </div>
+                          {log.status === 'Failed' && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void runAction(
+                                  { id: detail.id, action: 'Retry Email', emailLogId: log.id },
+                                  `Retried email (${log.id}).`
+                                )
+                              }
+                              className="rounded-lg bg-[#926C15] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#76550F]"
+                            >
+                              Retry Email
+                            </button>
+                          )}
+                        </div>
+                      ))
+                  )}
+                </div>
+              </div>
             </div>
 
             {/* Footer Action Buttons */}
@@ -580,12 +717,20 @@ export default function ProfessionalsView({
                     disabled={busy}
                     onClick={() => {
                       setReasonInput('');
+                      setDocsSelected([]);
+                      setCustomDocInput('');
+                      setInstructionsInput('');
+                      setDeadlineInput('');
                       setReasonModal({
                         title: 'Request Additional Documents',
-                        description: 'Specify which documents or information corrections are needed.',
-                        confirmLabel: 'Send Request Email',
+                        description: 'Select the missing documents and provide clear instructions to the professional.',
+                        confirmLabel: 'Send Document Request Email',
                         action: 'Request Additional Documents',
                         id: detail.id,
+                        proName: detail.fullName,
+                        proFirm: detail.companyName,
+                        regId: detail.registrationId,
+                        email: detail.email,
                       });
                     }}
                     className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 font-semibold text-amber-900"
@@ -597,12 +742,20 @@ export default function ProfessionalsView({
                     disabled={busy}
                     onClick={() => {
                       setReasonInput('');
+                      setCorrectionCategory('Profile & Firm Details');
+                      setCorrectionFields([]);
+                      setInstructionsInput('');
+                      setDeadlineInput('');
                       setReasonModal({
                         title: 'Request Information Corrections',
-                        description: 'Describe what details the professional needs to correct.',
-                        confirmLabel: 'Request Corrections',
+                        description: 'Specify the category, fields requiring correction, and instructions.',
+                        confirmLabel: 'Send Correction Request Email',
                         action: 'Request Corrections',
                         id: detail.id,
+                        proName: detail.fullName,
+                        proFirm: detail.companyName,
+                        regId: detail.registrationId,
+                        email: detail.email,
                       });
                     }}
                     className="rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 font-semibold text-[#4F4535]"
@@ -639,6 +792,10 @@ export default function ProfessionalsView({
                             confirmLabel: 'Suspend Account',
                             action: 'Suspend',
                             id: detail.id,
+                            proName: detail.fullName,
+                            proFirm: detail.companyName,
+                            regId: detail.registrationId,
+                            email: detail.email,
                           });
                         }}
                         className="inline-flex items-center gap-1 rounded-xl border border-amber-300 bg-white px-3 py-2 font-semibold text-amber-800"
@@ -656,6 +813,10 @@ export default function ProfessionalsView({
                             confirmLabel: 'Block Account',
                             action: 'Block',
                             id: detail.id,
+                            proName: detail.fullName,
+                            proFirm: detail.companyName,
+                            regId: detail.registrationId,
+                            email: detail.email,
                           });
                         }}
                         className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-white px-3 py-2 font-semibold text-red-700"
@@ -677,6 +838,10 @@ export default function ProfessionalsView({
                           confirmLabel: 'Reject Registration',
                           action: 'Reject',
                           id: detail.id,
+                          proName: detail.fullName,
+                          proFirm: detail.companyName,
+                          regId: detail.registrationId,
+                          email: detail.email,
                         });
                       }}
                       className="rounded-xl bg-red-600 px-3.5 py-2 font-semibold text-white hover:bg-red-700"
@@ -707,19 +872,164 @@ export default function ProfessionalsView({
         </div>
       )}
 
-      {/* Reason Modal */}
+      {/* Structured Reason / Document Request / Corrections Modal */}
       {reasonModal && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-[#E6DEC8] bg-white p-6 shadow-2xl">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#E6DEC8] bg-white p-6 shadow-2xl">
             <h3 className="text-base font-bold text-[#1C1710]">{reasonModal.title}</h3>
             <p className="mt-1 text-xs text-[#6B5E48]">{reasonModal.description}</p>
-            <textarea
-              rows={4}
-              value={reasonInput}
-              onChange={(e) => setReasonInput(e.target.value)}
-              className="mt-3 w-full rounded-xl border border-[#E6DEC8] px-3 py-2 text-xs"
-              placeholder="Enter mandatory reason or instructions..."
-            />
+
+            {/* Professional & Email Header */}
+            <div className="mt-3 rounded-xl border border-[#E6DEC8] bg-[#FBF8F1] p-3 text-xs">
+              <div className="font-bold text-[#1C1710]">
+                {reasonModal.proName} {reasonModal.proFirm ? `· ${reasonModal.proFirm}` : ''}
+              </div>
+              <div className="mt-0.5 text-[#6B5E48]">
+                Reg ID: <span className="font-mono font-semibold text-[#926C15]">{reasonModal.regId}</span> · Recipient Email:{' '}
+                <strong className="text-[#1C1710]">{reasonModal.email}</strong>
+              </div>
+            </div>
+
+            {reasonModal.action === 'Request Additional Documents' && (
+              <div className="mt-3 space-y-3 text-xs">
+                <div>
+                  <span className="font-semibold text-[#1C1710]">Documents Required</span>
+                  <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+                    {[
+                      'Government Photo ID (PAN / Aadhaar)',
+                      'Business / Firm Registration',
+                      'GST Registration Certificate',
+                      'Council / Professional License',
+                      'Address Proof',
+                      'Past Project Portfolio / Work Orders',
+                    ].map((docLabel) => {
+                      const checked = docsSelected.includes(docLabel);
+                      return (
+                        <label
+                          key={docLabel}
+                          className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E6DEC8] bg-[#FBF8F1] px-2.5 py-1.5"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setDocsSelected((prev) =>
+                                checked ? prev.filter((d) => d !== docLabel) : [...prev, docLabel]
+                              )
+                            }
+                            className="accent-[#926C15]"
+                          />
+                          <span>{docLabel}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <input
+                    type="text"
+                    value={customDocInput}
+                    onChange={(e) => setCustomDocInput(e.target.value)}
+                    placeholder="Other required document (optional)..."
+                    className="mt-2 w-full rounded-xl border border-[#E6DEC8] px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+            )}
+
+            {reasonModal.action === 'Request Corrections' && (
+              <div className="mt-3 space-y-3 text-xs">
+                <label className="block font-semibold text-[#1C1710]">
+                  Correction Category
+                  <select
+                    value={correctionCategory}
+                    onChange={(e) => setCorrectionCategory(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-[#E6DEC8] bg-[#FBF8F1] px-3 py-2"
+                  >
+                    {[
+                      'Profile & Firm Details',
+                      'Contact & Location',
+                      'Licensing & Credentials',
+                      'Category & Specializations',
+                      'Document Quality / Mismatch',
+                      'Other',
+                    ].map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div>
+                  <span className="font-semibold text-[#1C1710]">Fields Requiring Correction</span>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {[
+                      'Full Name / Firm Name',
+                      'Phone / Contact',
+                      'Office Address / PIN',
+                      'License / Registration Number',
+                      'Experience / Specializations',
+                      'Uploaded Documents',
+                    ].map((field) => {
+                      const checked = correctionFields.includes(field);
+                      return (
+                        <button
+                          key={field}
+                          type="button"
+                          onClick={() =>
+                            setCorrectionFields((prev) =>
+                              checked ? prev.filter((f) => f !== field) : [...prev, field]
+                            )
+                          }
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${
+                            checked
+                              ? 'border-[#926C15] bg-[#926C15] text-white'
+                              : 'border-[#E6DEC8] bg-[#FBF8F1] text-[#4F4535]'
+                          }`}
+                        >
+                          {field}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <label className="mt-3 block text-xs font-semibold text-[#1C1710]">
+              Reason *
+              <textarea
+                rows={3}
+                value={reasonInput}
+                onChange={(e) => setReasonInput(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E6DEC8] px-3 py-2 text-xs font-normal"
+                placeholder="Enter mandatory reason..."
+              />
+            </label>
+
+            {(reasonModal.action === 'Request Additional Documents' ||
+              reasonModal.action === 'Request Corrections') && (
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 text-xs">
+                <label className="block font-semibold text-[#1C1710] sm:col-span-2">
+                  Additional Instructions (Optional)
+                  <textarea
+                    rows={2}
+                    value={instructionsInput}
+                    onChange={(e) => setInstructionsInput(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-[#E6DEC8] px-3 py-2 text-xs font-normal"
+                    placeholder="Helpful instructions for resubmission..."
+                  />
+                </label>
+                <label className="block font-semibold text-[#1C1710]">
+                  Submission Deadline (Optional)
+                  <input
+                    type="date"
+                    value={deadlineInput}
+                    onChange={(e) => setDeadlineInput(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-[#E6DEC8] px-3 py-2 text-xs font-normal"
+                  />
+                </label>
+              </div>
+            )}
+
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
@@ -733,6 +1043,10 @@ export default function ProfessionalsView({
                 disabled={busy || !reasonInput.trim()}
                 onClick={async () => {
                   const modal = reasonModal;
+                  const docs = [
+                    ...docsSelected,
+                    ...(customDocInput.trim() ? [customDocInput.trim()] : []),
+                  ];
                   setReasonModal(null);
                   await runAction(
                     {
@@ -740,8 +1054,23 @@ export default function ProfessionalsView({
                       action: modal.action,
                       reason: reasonInput.trim(),
                       requestedCorrections: reasonInput.trim(),
+                      ...(modal.action === 'Request Additional Documents'
+                        ? {
+                            documentsRequired: docs,
+                            instructions: instructionsInput.trim() || undefined,
+                            deadline: deadlineInput || undefined,
+                          }
+                        : {}),
+                      ...(modal.action === 'Request Corrections'
+                        ? {
+                            correctionCategory,
+                            fieldsRequiringCorrection: correctionFields,
+                            instructions: instructionsInput.trim() || undefined,
+                            deadline: deadlineInput || undefined,
+                          }
+                        : {}),
                     },
-                    `${modal.title} completed.`
+                    `${modal.title} saved.`
                   );
                 }}
                 className="rounded-xl bg-[#926C15] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"

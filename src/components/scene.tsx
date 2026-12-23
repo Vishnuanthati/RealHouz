@@ -274,7 +274,7 @@ export default function Scene({
       <Canvas
         frameloop="demand"
         shadows
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
+        gl={{ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }}
         camera={{
           position: [16, 10, 22],
           fov: 37,

@@ -8,6 +8,7 @@ import {
   ClipboardList,
   IndianRupee,
   Layers,
+  LifeBuoy,
   Loader2,
   LogOut,
   MapPin,
@@ -19,6 +20,7 @@ import {
   User,
 } from 'lucide-react';
 import { useSiteShell } from './site-shell';
+import ProfessionalSupportCenter from './professional-support-center';
 import {
   getCategoryDef,
   TELANGANA_SERVICE_LOCATIONS,
@@ -153,6 +155,7 @@ export default function ProfessionalDashboard() {
     ...categorySpecificTabs.map((t) => ({ id: t.id, label: t.label, icon: Package })),
     { id: 'notifications', label: `Notifications (${unreadCount})`, icon: Bell },
     { id: 'settings', label: 'Account Settings', icon: Settings },
+    { id: 'support', label: 'Support Center', icon: LifeBuoy },
   ];
 
   async function saveProfilePatch(patch: Record<string, unknown>, msg: string) {
@@ -708,6 +711,13 @@ export default function ProfessionalDashboard() {
                   To update identity documents, PAN, or verified business registrations, contact RealHouz Administrator Support.
                 </p>
               </div>
+            )}
+
+            {activeTab === 'support' && (
+              <ProfessionalSupportCenter
+                tell={tell}
+                onTicketSubmitted={() => void load()}
+              />
             )}
           </main>
         </div>

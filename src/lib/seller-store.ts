@@ -55,6 +55,10 @@ export interface EmailNotificationMeta {
   subject: string;
   sentAt: string;
   error?: string;
+  messageId?: string;
+  deliveryState?: 'Pending' | 'Accepted by provider' | 'Failed' | 'Retry Scheduled';
+  retryCount?: number;
+  logId?: string;
 }
 
 export interface SellerRegistrationRecord {

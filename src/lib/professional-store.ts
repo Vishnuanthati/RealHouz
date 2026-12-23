@@ -736,6 +736,27 @@ export function reviewProfessionalRegistration(input: {
       message: 'Your professional profile is now live on BuildConnect!',
       type: 'approval',
     });
+  } else if (input.action === 'Request Additional Documents') {
+    createProfessionalNotification({
+      professionalId: existing.id,
+      title: 'Additional Documents Required',
+      message: requestedCorrections || 'Administrator requested additional verification documents.',
+      type: 'system',
+    });
+  } else if (input.action === 'Request Corrections') {
+    createProfessionalNotification({
+      professionalId: existing.id,
+      title: 'Registration Corrections Required',
+      message: requestedCorrections || 'Administrator requested corrections to your registration details.',
+      type: 'system',
+    });
+  } else if (input.action === 'Reject') {
+    createProfessionalNotification({
+      professionalId: existing.id,
+      title: 'Registration Update',
+      message: `Your registration was declined: ${statusReason || 'Verification criteria not met.'}`,
+      type: 'system',
+    });
   }
 
   return toAdminProfessionalDTO(records[idx]);
