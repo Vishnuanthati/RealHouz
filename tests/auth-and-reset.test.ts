@@ -602,4 +602,40 @@ describe('Authentication, Real-Time Email Password Reset & Security', () => {
     });
     expect(getAppOrigin(reqWithHost)).toBe('https://buildvista.in');
   });
+
+  it('sends recovery email for existing Supabase email-identity users even when a local Google record exists', async () => {
+    enableTestSmtp();
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-test-key';
+
+    const email = trackEmail(`existing-hybrid-${Date.now()}@gmail.com`);
+    upsertGoogleUser({
+      email,
+      name: 'Existing Hybrid User',
+      googleSub: 'google-sub-hybrid',
+      emailVerified: true,
+    });
+
+    const supabaseAdmin = await import('../src/lib/supabase-admin');
+    const spy = vi.spyOn(supabaseAdmin, 'findSupabaseUserByEmail').mockResolvedValueOnce({
+      id: 'supa-user-1',
+      email,
+      app_metadata: { provider: 'google' },
+      identities: [{ provider: 'google' }, { provider: 'email' }],
+    } as never);
+
+    const beforeCount = smtpServer.messages.length;
+    const res = await forgotPasswordPOST(
+      new Request('http://localhost:3000/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '10.0.0.30' },
+        body: JSON.stringify({ email, role: 'buyer' }),
+      })
+    );
+    expect(res.status).toBe(200);
+    expect(spy).toHaveBeenCalledWith(email);
+    expect(smtpServer.messages.length).toBe(beforeCount + 1);
+    expect(smtpServer.messages[smtpServer.messages.length - 1].rcptTo.join(',')).toContain(email);
+    spy.mockRestore();
+  });
 });

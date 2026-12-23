@@ -292,6 +292,16 @@ export function findProfessionalByEmail(email: string): ProfessionalRecord | und
   );
 }
 
+export function findProfessionalByEmailOrUsername(identifier: string): ProfessionalRecord | undefined {
+  const normalized = identifier.trim().toLowerCase();
+  if (!normalized) return undefined;
+  return readJsonArray<ProfessionalRecord>(PRO_FILE).find(
+    (r) =>
+      r.email.trim().toLowerCase() === normalized ||
+      (r.username ? r.username.trim().toLowerCase() === normalized : false)
+  );
+}
+
 export function findProfessionalById(id: string): ProfessionalRecord | undefined {
   return readJsonArray<ProfessionalRecord>(PRO_FILE).find(
     (r) => r.id === id || r.registrationId === id

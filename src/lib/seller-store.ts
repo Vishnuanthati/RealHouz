@@ -195,6 +195,16 @@ export function findSellerByEmail(email: string): SellerRegistrationRecord | und
   return readAllRaw().find((r) => r.email.toLowerCase() === normalized);
 }
 
+export function findSellerByEmailOrUsername(identifier: string): SellerRegistrationRecord | undefined {
+  const normalized = identifier.trim().toLowerCase();
+  if (!normalized) return undefined;
+  return readAllRaw().find(
+    (r) =>
+      r.email.trim().toLowerCase() === normalized ||
+      (r.username ? r.username.trim().toLowerCase() === normalized : false)
+  );
+}
+
 export function findSellerById(id: string): SellerRegistrationRecord | undefined {
   return readAllRaw().find((r) => r.id === id);
 }

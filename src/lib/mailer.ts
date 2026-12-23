@@ -193,7 +193,6 @@ export function buildPasswordResetEmail(
     /^https?:\/\//i.test(resetUrl) || resetUrl.startsWith('/')
       ? resetUrl
       : _deprecatedRecipientName || resetUrl;
-  const safeUrl = escapeHtml(actualUrl);
 
   return {
     subject: 'Reset Your Password',
@@ -211,90 +210,19 @@ If you did not request a password reset, please ignore this email.
 
 Thank you,
 Support Team`,
-    html: `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Reset Your Password</title>
-</head>
-<body style="margin: 0; padding: 0; background-color: #EAF4F2; font-family: 'Segoe UI', Arial, Helvetica, sans-serif; color: #152423;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #EAF4F2; padding: 32px 16px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 560px; background-color: #ffffff; border: 1px solid #CFE3E0; border-radius: 12px; overflow: hidden;">
-          <tr>
-            <td style="background-color: #2B010B; height: 5px; line-height: 5px; font-size: 0;">&nbsp;</td>
-          </tr>
-          <tr>
-            <td style="padding: 28px 32px 20px; border-bottom: 1px solid #EAF4F2;">
-              <table role="presentation" cellspacing="0" cellpadding="0">
-                <tr>
-                  <td style="padding-right: 12px; vertical-align: middle;">
-                    <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                      <rect width="36" height="36" rx="8" fill="#EAF4F2" stroke="#CFE3E0"/>
-                      <path d="M9 27V15L18 9L27 15V27H21V20H15V27H9Z" fill="#0E8C84"/>
-                      <path d="M18 9L27 15V27H22V18L18 15.3V9Z" fill="#2B010B" fill-opacity="0.22"/>
-                    </svg>
-                  </td>
-                  <td style="vertical-align: middle;">
-                    <div style="font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: #152423; line-height: 1.1;">
-                      Real<span style="color: #0E8C84;">Houz</span>
-                    </div>
-                    <div style="margin-top: 3px; font-size: 11px; font-weight: 600; color: #2B010B; letter-spacing: 0.02em;">
-                      From finding land to building dreams
-                    </div>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding: 28px 32px 32px;">
-              <h1 style="margin: 0 0 18px; font-size: 22px; font-weight: 700; color: #152423;">Reset Your Password</h1>
-              <p style="margin: 0 0 14px; font-size: 15px; line-height: 1.6; color: #152423;">Hello,</p>
-              <p style="margin: 0 0 14px; font-size: 15px; line-height: 1.6; color: #384F4D;">
-                We received a request to reset your account password.
-              </p>
-              <p style="margin: 0 0 24px; font-size: 15px; line-height: 1.6; color: #384F4D;">
-                Click the button below to create a new password securely.
-              </p>
-              <table role="presentation" cellspacing="0" cellpadding="0" style="margin: 0 0 24px;">
-                <tr>
-                  <td align="center" style="background-color: #0E8C84; border-radius: 8px;">
-                    <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; padding: 13px 28px; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none; border-radius: 8px;">
-                      Reset My Password
-                    </a>
-                  </td>
-                </tr>
-              </table>
-              <div style="margin: 0 0 20px; padding: 12px 16px; background-color: #EAF4F2; border-left: 3px solid #0E8C84; border-radius: 4px;">
-                <p style="margin: 0; font-size: 13px; font-weight: 600; color: #2B010B;">
-                  This link will expire in 15 minutes and can only be used once.
-                </p>
-              </div>
-              <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: #48605E;">
-                If you did not request a password reset, please ignore this email.
-              </p>
-              <p style="margin: 0 0 24px; font-size: 14px; line-height: 1.6; color: #152423;">
-                Thank you,<br />
-                <strong>Support Team</strong>
-              </p>
-              <hr style="border: 0; border-top: 1px solid #CFE3E0; margin: 0 0 14px;" />
-              <p style="margin: 0 0 6px; font-size: 12px; color: #48605E;">
-                If the button does not open, copy and paste this secure link into your browser:
-              </p>
-              <p style="margin: 0; font-size: 12px; word-break: break-all; color: #0E8C84;">
-                ${safeUrl}
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`,
+    html: buildBrandedRealHouzHtml({
+      title: 'Reset Your Password',
+      paragraphs: [
+        'Hello,',
+        'We received a request to reset your account password.',
+        'Click the button below to create a new password securely.',
+        'If you did not request a password reset, please ignore this email.',
+      ],
+      ctaLabel: 'Reset My Password',
+      ctaUrl: actualUrl,
+      callout: 'This link will expire in 15 minutes and can only be used once.',
+      footerUrlNote: 'If the button does not open, copy and paste this secure link into your browser:',
+    }),
   };
 }
 

@@ -7,9 +7,9 @@ import {
   verifyPassword,
 } from '@/lib/auth-server';
 import { authenticateAdminAccount } from '@/lib/admin-store';
-import { findSellerByEmail, recordSellerLogin } from '@/lib/seller-store';
+import { findSellerByEmailOrUsername, recordSellerLogin } from '@/lib/seller-store';
 import {
-  findProfessionalByEmail,
+  findProfessionalByEmailOrUsername,
   recordProfessionalLogin,
 } from '@/lib/professional-store';
 
@@ -18,7 +18,7 @@ const signInSchema = z.object({
   email: z
     .string()
     .transform((val) => val.trim().toLowerCase())
-    .pipe(z.string().email('Enter a valid email address.')),
+    .pipe(z.string().min(1, 'Enter your email address or username.')),
   password: z.string().min(1, 'Enter your password.'),
 });
 
@@ -82,8 +82,8 @@ export async function POST(req: Request) {
       return buildCookieResponse(req, { user, redirectTo: '/admin' }, token);
     }
 
-    // Others Sign In: supports both Property Sellers and BuildConnect Professionals
-    const seller = findSellerByEmail(email);
+    // Others Sign In: supports both Property Sellers and BuildConnect Professionals (by email or username)
+    const seller = findSellerByEmailOrUsername(email);
     if (seller) {
       if (!verifyPassword(password, seller.passwordHash)) {
         return NextResponse.json(
@@ -147,7 +147,7 @@ export async function POST(req: Request) {
       return buildCookieResponse(req, { user, redirectTo: '/dashboard' }, token);
     }
 
-    const professional = findProfessionalByEmail(email);
+    const professional = findProfessionalByEmailOrUsername(email);
     if (!professional || !verifyPassword(password, professional.passwordHash)) {
       return NextResponse.json(
         { error: 'Invalid email or password.' },

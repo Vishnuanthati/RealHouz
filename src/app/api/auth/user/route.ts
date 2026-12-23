@@ -23,6 +23,9 @@ import {
   updateLocalUserPassword,
   verifyLocalUserCredentials,
 } from '@/lib/user-store';
+import { verifyPassword } from '@/lib/auth-server';
+import { findSellerByEmailOrUsername, recordSellerLogin } from '@/lib/seller-store';
+import { findProfessionalByEmailOrUsername, recordProfessionalLogin } from '@/lib/professional-store';
 
 const normalizedEmailSchema = z
   .string()
@@ -420,6 +423,116 @@ export async function POST(req: Request) {
             { status: 401 }
           );
         }
+      }
+
+      // Also allow approved Sellers and BuildConnect Professionals to sign in seamlessly
+      const seller = findSellerByEmailOrUsername(email);
+      if (seller && verifyPassword(input.password, seller.passwordHash)) {
+        if (
+          seller.accountStatus === 'Suspended' ||
+          seller.accountStatus === 'Blocked' ||
+          seller.accountStatus === 'Deactivated' ||
+          seller.accountStatus === 'Archived'
+        ) {
+          return NextResponse.json(
+            {
+              error: `Your seller account is currently ${seller.accountStatus.toLowerCase()}${seller.statusReason ? ` (${seller.statusReason})` : ''}. Please contact RealHouz support.`,
+            },
+            { status: 403 }
+          );
+        }
+        if (seller.status === 'Pending' || seller.status === 'Under Review') {
+          return NextResponse.json(
+            {
+              error:
+                'Your registration request is currently Pending admin approval. You cannot sign in until an administrator reviews and accepts your account.',
+            },
+            { status: 403 }
+          );
+        }
+        if (seller.status === 'Additional Documents Required') {
+          return NextResponse.json(
+            {
+              error: `Additional verification documents required: ${seller.requestedCorrections || 'Check your email for details.'}`,
+            },
+            { status: 403 }
+          );
+        }
+        if (seller.status === 'Declined') {
+          return NextResponse.json(
+            { error: 'Your seller registration request was declined. Sign in access remains inactive.' },
+            { status: 403 }
+          );
+        }
+
+        recordSellerLogin(seller.email);
+        const user = {
+          id: seller.id,
+          name: seller.name,
+          email: seller.email,
+          role: 'seller' as const,
+        };
+        const token = signSessionToken(user);
+        const res = NextResponse.json({ user, redirectTo: '/dashboard' });
+        res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions(req));
+        return res;
+      }
+
+      const professional = findProfessionalByEmailOrUsername(email);
+      if (professional && verifyPassword(input.password, professional.passwordHash)) {
+        if (professional.accountStatus === 'Suspended' || professional.accountStatus === 'Blocked') {
+          return NextResponse.json(
+            {
+              error: `Your professional account is currently ${professional.accountStatus.toLowerCase()}${professional.statusReason ? ` (${professional.statusReason})` : ''}. Please contact RealHouz support.`,
+            },
+            { status: 403 }
+          );
+        }
+        if (professional.status === 'Pending' || professional.status === 'Under Review') {
+          return NextResponse.json(
+            {
+              error:
+                'Your professional registration request is currently Pending admin approval. You cannot sign in until an administrator reviews and approves your account.',
+            },
+            { status: 403 }
+          );
+        }
+        if (professional.status === 'Additional Documents Required') {
+          return NextResponse.json(
+            {
+              error: `Additional verification documents required: ${professional.requestedCorrections || 'Check your email or resubmit documents on the registration page.'}`,
+            },
+            { status: 403 }
+          );
+        }
+        if (professional.status === 'Rejected') {
+          return NextResponse.json(
+            {
+              error: `Your professional registration request was declined${professional.statusReason ? ` (${professional.statusReason})` : ''}. Sign in access remains inactive.`,
+            },
+            { status: 403 }
+          );
+        }
+        if (professional.status !== 'Approved' || professional.accountStatus !== 'Active') {
+          return NextResponse.json(
+            { error: 'Your professional account is not active. Please contact RealHouz support.' },
+            { status: 403 }
+          );
+        }
+
+        recordProfessionalLogin(professional.email);
+        const user = {
+          id: professional.id,
+          name: professional.companyName?.trim() || professional.fullName,
+          email: professional.email,
+          role: 'professional' as const,
+          professionalCategory: professional.category,
+          professionalId: professional.registrationId,
+        };
+        const token = signSessionToken(user);
+        const res = NextResponse.json({ user, redirectTo: '/professional-dashboard' });
+        res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions(req));
+        return res;
       }
 
       return NextResponse.json(

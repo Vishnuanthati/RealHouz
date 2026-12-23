@@ -17,7 +17,7 @@ import {
   findProfessionalByEmail,
   updateProfessionalPassword,
 } from '@/lib/professional-store';
-import { adminDb, hasSupabaseAdmin } from '@/lib/supabase-admin';
+import { adminDb, findSupabaseUserByEmail, hasSupabaseAdmin } from '@/lib/supabase-admin';
 import { serverDb } from '@/lib/supabase-server';
 import {
   findUserByEmail,
@@ -129,12 +129,9 @@ export async function POST(req: Request) {
 
         if (hasSupabaseAdmin()) {
           try {
-            const admin = adminDb();
-            const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
-            const supaUser = data?.users?.find(
-              (u) => normalizeEmail(u.email || '') === normalizedEmail
-            );
+            const supaUser = await findSupabaseUserByEmail(normalizedEmail);
             if (supaUser) {
+              const admin = adminDb();
               await admin.auth.admin.updateUserById(supaUser.id, { password: newPassword });
               await admin.auth.admin.signOut(supaUser.id).catch(() => {});
               if (!buyerUpdated) {

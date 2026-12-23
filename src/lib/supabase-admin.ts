@@ -27,3 +27,58 @@ export function adminDb() {
     },
   });
 }
+
+/**
+ * Finds a Supabase Auth user by normalized email across all pages.
+ */
+export async function findSupabaseUserByEmail(email: string) {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized || !hasSupabaseAdmin()) return null;
+
+  const admin = adminDb();
+  const perPage = 1000;
+  for (let page = 1; page <= 20; page += 1) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
+    if (error || !data?.users?.length) return null;
+
+    const matched = data.users.find(
+      (u) => (u.email || '').trim().toLowerCase() === normalized
+    );
+    if (matched) return matched;
+    if (data.users.length < perPage) return null;
+  }
+
+  return null;
+}
+
+/**
+ * Lists all Supabase Auth users across pages (safe fallback to empty array on error).
+ */
+export async function listAllSupabaseUsers() {
+  if (!hasSupabaseAdmin()) return [];
+  try {
+    const admin = adminDb();
+    const perPage = 1000;
+    const all: Array<{
+      id: string;
+      email?: string;
+      phone?: string;
+      created_at?: string;
+      last_sign_in_at?: string;
+      email_confirmed_at?: string;
+      app_metadata?: Record<string, unknown>;
+      user_metadata?: Record<string, unknown>;
+    }> = [];
+
+    for (let page = 1; page <= 20; page += 1) {
+      const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
+      if (error || !data?.users?.length) break;
+      all.push(...data.users);
+      if (data.users.length < perPage) break;
+    }
+
+    return all;
+  } catch {
+    return [];
+  }
+}

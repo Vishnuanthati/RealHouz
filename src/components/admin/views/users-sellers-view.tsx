@@ -69,6 +69,7 @@ export default function UsersSellersView({
 
   // ---------------- SELLER & APPROVALS STATE ----------------
   const [sellers, setSellers] = useState<AdminSellerDTO[]>([]);
+  const [sellerCounts, setSellerCounts] = useState<Record<string, number>>({});
   const [sellerSearch, setSellerSearch] = useState('');
   const [sellerApprovalTab, setSellerApprovalTab] = useState<string>(() =>
     ['Pending', 'Under Review', 'Approved', 'Rejected', 'Additional Documents Required'].includes(
@@ -172,6 +173,25 @@ export default function UsersSellersView({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to load sellers.');
       setSellers(data.sellers ?? []);
+      const regs = Array.isArray(data.registrations) ? data.registrations : [];
+      const counts: Record<string, number> = {
+        All: regs.length,
+        Pending: 0,
+        'Under Review': 0,
+        Approved: 0,
+        Rejected: 0,
+        'Additional Documents Required': 0,
+      };
+      for (const r of regs) {
+        const mapped =
+          r.status === 'Accepted'
+            ? 'Approved'
+            : r.status === 'Declined'
+              ? 'Rejected'
+              : r.status;
+        counts[mapped] = (counts[mapped] || 0) + 1;
+      }
+      setSellerCounts(counts);
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Unable to load sellers.');
     } finally {
@@ -611,6 +631,33 @@ export default function UsersSellersView({
               </tbody>
             </table>
           </div>
+
+          {usersTotal > 15 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6DEC8] bg-white px-4 py-3 text-xs text-[#4F4535]">
+              <span>
+                Showing page <strong>{userPage}</strong> of{' '}
+                <strong>{Math.max(1, Math.ceil(usersTotal / 15))}</strong> ({usersTotal} total accounts)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={userPage <= 1 || loading}
+                  onClick={() => setUserPage((p) => Math.max(1, p - 1))}
+                  className="rounded-lg border border-[#E6DEC8] bg-[#FBF8F1] px-3 py-1.5 font-semibold text-[#1C1710] hover:border-[#926C15] disabled:opacity-45"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={userPage >= Math.ceil(usersTotal / 15) || loading}
+                  onClick={() => setUserPage((p) => p + 1)}
+                  className="rounded-lg border border-[#E6DEC8] bg-[#FBF8F1] px-3 py-1.5 font-semibold text-[#1C1710] hover:border-[#926C15] disabled:opacity-45"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </>
       )}
 
@@ -667,6 +714,7 @@ export default function UsersSellersView({
                   }`}
                 >
                   {lbl}
+                  {typeof sellerCounts[val] === 'number' ? ` (${sellerCounts[val]})` : ''}
                 </button>
               ))}
             </div>

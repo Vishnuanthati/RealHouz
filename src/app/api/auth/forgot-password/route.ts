@@ -11,7 +11,7 @@ import {
 } from '@/lib/password-reset-store';
 import { findSellerByEmail } from '@/lib/seller-store';
 import { findProfessionalByEmail } from '@/lib/professional-store';
-import { adminDb, hasSupabaseAdmin } from '@/lib/supabase-admin';
+import { findSupabaseUserByEmail, hasSupabaseAdmin } from '@/lib/supabase-admin';
 import { findUserByEmail, normalizeEmail } from '@/lib/user-store';
 
 const forgotSchema = z.object({
@@ -81,10 +81,11 @@ export async function POST(req: Request) {
       const existingUser = findUserByEmail(email);
       if (existingUser) {
         accountEligible = !(existingUser.provider === 'google' && !existingUser.passwordHash);
-      } else if (hasSupabaseAdmin()) {
+      }
+
+      if (!accountEligible && hasSupabaseAdmin()) {
         try {
-          const { data } = await adminDb().auth.admin.listUsers({ page: 1, perPage: 1000 });
-          const matched = data?.users?.find((u) => normalizeEmail(u.email || '') === email);
+          const matched = await findSupabaseUserByEmail(email);
           if (matched) {
             const isGoogleOnly =
               matched.app_metadata?.provider === 'google' &&

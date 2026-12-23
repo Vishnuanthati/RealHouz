@@ -405,13 +405,18 @@ export default function AuthPanel({
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || 'Invalid email address or password.');
         tell('Signed in.');
-        onDone({
-          id: json.user.id,
-          name: json.user.name,
-          role: 'buyer',
-          demo: false,
-          email: json.user.email,
-        });
+        onDone(
+          {
+            id: json.user.id,
+            name: json.user.name,
+            role: json.user.role || 'buyer',
+            demo: false,
+            email: json.user.email,
+            professionalCategory: json.user.professionalCategory,
+            professionalId: json.user.professionalId,
+          },
+          json.redirectTo
+        );
         return;
       }
 
@@ -702,15 +707,15 @@ export default function AuthPanel({
               </div>
             )}
             <label>
-              Email address
+              {role === 'admin' ? 'Email address' : 'Email address or username'}
               <input
                 name="email"
-                type="email"
+                type={role === 'admin' ? 'email' : 'text'}
                 required
-                autoComplete="email"
+                autoComplete="username"
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
-                placeholder={role === 'admin' ? 'admin@realhouz.in' : 'seller@example.com'}
+                placeholder={role === 'admin' ? 'admin@realhouz.in' : 'seller@example.com or username'}
               />
             </label>
             <div className="mb-1">
