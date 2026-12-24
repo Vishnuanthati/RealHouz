@@ -14,7 +14,8 @@ vi.mock('next/headers', () => ({
   }),
 }));
 
-const DATA_DIR = path.join(process.cwd(), '.data');
+import { getDataRoot } from '../src/lib/data-dir';
+const DATA_DIR = getDataRoot();
 const PRO_FILE = path.join(DATA_DIR, 'professionals.json');
 const QUOTES_FILE = path.join(DATA_DIR, 'professional-quotations.json');
 const NOTIFS_FILE = path.join(DATA_DIR, 'professional-notifications.json');

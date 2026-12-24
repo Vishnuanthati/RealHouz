@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { hasAdminPermission } from '@/lib/admin-rbac';
 import { appendAdminActivityLog, getAuthenticatedAdmin } from '@/lib/admin-store';
+import { flushCloudSync, hydrateSharedFiles } from '@/lib/cloud-store';
 import { listEmailDeliveryLogs, retryEmailDelivery, sendAndLogEmail } from '@/lib/email-log-store';
 import {
   buildProfessionalAdditionalDocsEmailContent,
@@ -60,6 +61,7 @@ export async function GET() {
     return NextResponse.json({ error: 'Authorized administrator required.' }, { status: 403 });
   }
 
+  await hydrateSharedFiles(['professionals.json', 'email-delivery-logs.json']);
   const professionals = listAllProfessionalsForAdmin();
   const stats = getProfessionalStatistics();
   const emailLogs = listEmailDeliveryLogs();
@@ -92,6 +94,7 @@ export async function POST(req: Request) {
       emailLogId,
       docReview,
     } = parsed.data;
+    await hydrateSharedFiles(['professionals.json']);
     const existing = findProfessionalById(id);
     if (!existing) {
       return NextResponse.json({ error: 'Professional registration not found.' }, { status: 404 });

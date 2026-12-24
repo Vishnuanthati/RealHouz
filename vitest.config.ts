@@ -10,5 +10,9 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     exclude: ['tests/e2e/**'],
+    fileParallelism: false,
+    env: {
+      REALHOUZ_DATA_DIR: path.resolve(__dirname, '.tmp-vitest-data'),
+    },
   },
 });

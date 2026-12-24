@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { syncJsonWriteToCloud } from './cloud-store';
+import { getDataRoot } from './data-dir';
 
 export type SellerDocKey = 'aadhaar' | 'pan' | 'buildingPermit' | 'encumbrance';
 export type SellerRegistrationStatus =
@@ -116,20 +118,28 @@ export interface AdminSellerRegistrationDTO {
   >;
 }
 
-const DATA_ROOT = path.join(process.cwd(), '.data');
-const STORE_FILE = path.join(DATA_ROOT, 'seller-registrations.json');
+function getStoreFile(): string {
+  return path.join(getDataRoot(), 'seller-registrations.json');
+}
+
+function getDocsRoot(): string {
+  return path.join(getDataRoot(), 'documents');
+}
+
+const DATA_ROOT = getDataRoot();
 const DOCS_ROOT = path.join(DATA_ROOT, 'documents');
 
 function ensureDirs() {
-  fs.mkdirSync(DATA_ROOT, { recursive: true });
-  fs.mkdirSync(DOCS_ROOT, { recursive: true });
+  fs.mkdirSync(getDataRoot(), { recursive: true });
+  fs.mkdirSync(getDocsRoot(), { recursive: true });
 }
 
 function readAllRaw(): SellerRegistrationRecord[] {
   ensureDirs();
-  if (!fs.existsSync(STORE_FILE)) return [];
+  const storeFile = getStoreFile();
+  if (!fs.existsSync(storeFile)) return [];
   try {
-    const raw = fs.readFileSync(STORE_FILE, 'utf8');
+    const raw = fs.readFileSync(storeFile, 'utf8');
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as SellerRegistrationRecord[]) : [];
   } catch {
@@ -139,9 +149,12 @@ function readAllRaw(): SellerRegistrationRecord[] {
 
 function writeAllRaw(records: SellerRegistrationRecord[]) {
   ensureDirs();
-  const tmpFile = `${STORE_FILE}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(records, null, 2), 'utf8');
-  fs.renameSync(tmpFile, STORE_FILE);
+  const storeFile = getStoreFile();
+  const serialized = JSON.stringify(records, null, 2);
+  const tmpFile = `${storeFile}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(tmpFile, serialized, 'utf8');
+  fs.renameSync(tmpFile, storeFile);
+  syncJsonWriteToCloud('seller-registrations.json', serialized);
 }
 
 export function toAdminRegistrationDTO(

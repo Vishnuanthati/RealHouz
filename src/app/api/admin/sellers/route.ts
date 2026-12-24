@@ -10,6 +10,7 @@ import {
   updateAdminProperty,
 } from '@/lib/admin-store';
 import { hasAdminPermission } from '@/lib/admin-rbac';
+import { hydrateSharedFiles } from '@/lib/cloud-store';
 import { sendAdminPlatformEmail } from '@/lib/mailer';
 import {
   findSellerById,
@@ -50,6 +51,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Administrator authentication required.' }, { status: 403 });
   }
 
+  await hydrateSharedFiles(['seller-registrations.json', 'admin-properties.json', 'admin-visits.json', 'admin-support-tickets.json']);
   const sp = req.nextUrl.searchParams;
   const sellerId = sp.get('sellerId');
   const registrations = listSellerRegistrations();

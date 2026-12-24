@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { hashPassword, verifyPassword } from '@/lib/auth-server';
+import { syncJsonWriteToCloud } from '@/lib/cloud-store';
+import { getDataRoot, isSyntheticTestUser } from '@/lib/data-dir';
 
 export interface LocalUserRecord {
   id: string;
@@ -33,11 +35,12 @@ export interface LocalUserRecord {
   updatedAt: string;
 }
 
-const DATA_ROOT = path.join(process.cwd(), '.data');
-const USERS_FILE = path.join(DATA_ROOT, 'users.json');
+function getUsersFile(): string {
+  return path.join(getDataRoot(), 'users.json');
+}
 
 function ensureDir() {
-  fs.mkdirSync(DATA_ROOT, { recursive: true });
+  fs.mkdirSync(getDataRoot(), { recursive: true });
 }
 
 export function normalizeEmail(email: string): string {
@@ -46,9 +49,10 @@ export function normalizeEmail(email: string): string {
 
 function readUsers(): LocalUserRecord[] {
   ensureDir();
-  if (!fs.existsSync(USERS_FILE)) return [];
+  const usersFile = getUsersFile();
+  if (!fs.existsSync(usersFile)) return [];
   try {
-    const raw = fs.readFileSync(USERS_FILE, 'utf8');
+    const raw = fs.readFileSync(usersFile, 'utf8');
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as LocalUserRecord[]) : [];
   } catch {
@@ -58,9 +62,12 @@ function readUsers(): LocalUserRecord[] {
 
 function writeUsers(records: LocalUserRecord[]) {
   ensureDir();
-  const tmpFile = `${USERS_FILE}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(records, null, 2), 'utf8');
-  fs.renameSync(tmpFile, USERS_FILE);
+  const usersFile = getUsersFile();
+  const serialized = JSON.stringify(records, null, 2);
+  const tmpFile = `${usersFile}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(tmpFile, serialized, 'utf8');
+  fs.renameSync(tmpFile, usersFile);
+  syncJsonWriteToCloud('users.json', serialized);
 }
 
 export function findUserByEmail(email: string): LocalUserRecord | undefined {
@@ -221,6 +228,7 @@ export function syncPasswordAccountFromAuth(input: {
 
 export function listAllLocalUsersSafe(): Array<Omit<LocalUserRecord, 'passwordHash' | 'googleSub'>> {
   return readUsers()
+    .filter((u) => !isSyntheticTestUser(u.email, u.name))
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
     .map(({ passwordHash: _pw, googleSub: _sub, ...safe }) => ({
       ...safe,

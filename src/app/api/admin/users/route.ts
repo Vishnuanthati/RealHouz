@@ -3,17 +3,16 @@ import { bumpSessionVersion, getAppOrigin } from '@/lib/auth-server';
 import {
   appendAdminActivityLog,
   createPlatformNotification,
-  listAdminUsers,
   listAllAdminProperties,
   listBookingsAndTransactions,
   listManagedProjects,
+  listMergedAdminUsers,
   listPropertyVisits,
   requireAdminPermission,
 } from '@/lib/admin-store';
 import { sendAdminPlatformEmail, sendPasswordResetEmail } from '@/lib/mailer';
 import { issuePasswordResetToken } from '@/lib/password-reset-store';
 import { listStudioProjects } from '@/lib/project-store';
-import { listAllSupabaseUsers } from '@/lib/supabase-admin';
 import { findLocalUserById, updateLocalUserByAdmin } from '@/lib/user-store';
 
 export const dynamic = 'force-dynamic';
@@ -26,46 +25,7 @@ export async function GET(req: NextRequest) {
 
   const sp = req.nextUrl.searchParams;
   const userIdDetail = sp.get('userId');
-  const localUsers = listAdminUsers();
-  const seenEmails = new Set(localUsers.map((u) => u.email.trim().toLowerCase()));
-  const supaUsers = await listAllSupabaseUsers();
-  const mergedSupaUsers = supaUsers
-    .filter((su) => su.email && !seenEmails.has(su.email.trim().toLowerCase()))
-    .map((su) => {
-      const email = su.email!.trim().toLowerCase();
-      seenEmails.add(email);
-      const isGoogle = su.app_metadata?.provider === 'google';
-      const metaName = String(
-        su.user_metadata?.full_name || su.user_metadata?.name || ''
-      ).trim();
-      return {
-        id: su.id,
-        name: metaName || email.split('@')[0] || 'User',
-        email,
-        phone: su.phone || 'Not provided',
-        avatarUrl: typeof su.user_metadata?.avatar_url === 'string' ? su.user_metadata.avatar_url : undefined,
-        provider: (isGoogle ? 'Google' : 'Email') as 'Google' | 'Email',
-        registrationDate: su.created_at || new Date().toISOString(),
-        lastLoginAt: su.last_sign_in_at || su.created_at || new Date().toISOString(),
-        accountStatus: 'Active' as const,
-        statusReason: undefined,
-        emailVerified: Boolean(su.email_confirmed_at),
-        savedPropertiesCount: 0,
-        savedPropertyIds: [] as string[],
-        comparedPropertiesCount: 0,
-        comparedPropertyIds: [] as string[],
-        scheduledVisitsCount: 0,
-        bookingsCount: 0,
-        savedDesignsCount: 0,
-        interiorProjectsCount: 0,
-        constructionProjectsCount: 0,
-        reportedIssuesCount: 0,
-        deletionRequested: false,
-        communicationPreferences: { transactional: true, promotional: true },
-        activityHistory: [],
-      };
-    });
-  const allUsers = [...localUsers, ...mergedSupaUsers];
+  const allUsers = await listMergedAdminUsers();
 
   if (userIdDetail) {
     const user = allUsers.find((u) => u.id === userIdDetail);

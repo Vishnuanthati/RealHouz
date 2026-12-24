@@ -26,6 +26,7 @@ import {
 import { verifyPassword } from '@/lib/auth-server';
 import { findSellerByEmailOrUsername, recordSellerLogin } from '@/lib/seller-store';
 import { findProfessionalByEmailOrUsername, recordProfessionalLogin } from '@/lib/professional-store';
+import { hydrateSharedFiles } from '@/lib/cloud-store';
 
 const normalizedEmailSchema = z
   .string()
@@ -322,6 +323,7 @@ export async function POST(req: Request) {
     }
 
     if (input.mode === 'signin') {
+      await hydrateSharedFiles(['users.json', 'seller-registrations.json', 'professionals.json']);
       const email = normalizeEmail(input.email);
       const localRecord = findUserByEmail(email);
       if (localRecord) {

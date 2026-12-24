@@ -14,7 +14,8 @@ vi.mock('next/headers', () => ({
   }),
 }));
 
-const DATA_DIR = path.join(process.cwd(), '.data');
+import { getDataRoot } from '../src/lib/data-dir';
+const DATA_DIR = getDataRoot();
 const FILES_TO_BACKUP = [
   'seller-registrations.json',
   'admin-properties.json',

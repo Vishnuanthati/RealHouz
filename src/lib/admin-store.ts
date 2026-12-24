@@ -76,8 +76,11 @@ import {
   updateSellerAccountByAdmin,
 } from './seller-store';
 import { listAllLocalUsersSafe } from './user-store';
+import { hydrateSharedFiles, syncJsonWriteToCloud } from './cloud-store';
+import { getDataRoot, isSyntheticTestUser } from './data-dir';
+import { listAllSupabaseUsers } from './supabase-admin';
 
-const DATA_ROOT = path.join(process.cwd(), '.data');
+const DATA_ROOT = getDataRoot();
 const BACKUPS_DIR = path.join(DATA_ROOT, 'backups');
 
 const FILES = {
@@ -128,9 +131,13 @@ function readJson<T>(filePath: string, fallbackFactory: () => T, persistIfMissin
 
 function writeJson(filePath: string, data: unknown) {
   ensureDirs();
+  const serialized = JSON.stringify(data, null, 2);
   const tmp = `${filePath}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
+  fs.writeFileSync(tmp, serialized, 'utf8');
   fs.renameSync(tmp, filePath);
+  if (path.dirname(filePath) === DATA_ROOT && filePath.endsWith('.json')) {
+    syncJsonWriteToCloud(path.basename(filePath), serialized);
+  }
 }
 
 // ============================================================================
@@ -1186,6 +1193,68 @@ export function listAdminUsers(): AdminUserDTO[] {
       activityHistory: u.activityHistory ?? [],
     };
   });
+}
+
+export async function listMergedAdminUsers(): Promise<AdminUserDTO[]> {
+  await hydrateSharedFiles([
+    'users.json',
+    'studio-projects.json',
+    'comparisons.json',
+    'admin-managed-projects.json',
+    'admin-visits.json',
+    'admin-bookings.json',
+    'admin-support-tickets.json',
+  ]);
+
+  const localUsers = listAdminUsers().filter((u) => !isSyntheticTestUser(u.email, u.name));
+  const seenEmails = new Set(localUsers.map((u) => u.email.trim().toLowerCase()));
+  const supaUsers = await listAllSupabaseUsers();
+
+  const mergedSupaUsers: AdminUserDTO[] = supaUsers
+    .filter((su) => {
+      const email = su.email?.trim().toLowerCase();
+      if (!email || seenEmails.has(email)) return false;
+      const metaName = String(
+        su.user_metadata?.full_name || su.user_metadata?.name || ''
+      ).trim();
+      return !isSyntheticTestUser(email, metaName);
+    })
+    .map((su) => {
+      const email = su.email!.trim().toLowerCase();
+      seenEmails.add(email);
+      const isGoogle = su.app_metadata?.provider === 'google';
+      const metaName = String(
+        su.user_metadata?.full_name || su.user_metadata?.name || ''
+      ).trim();
+      return {
+        id: su.id,
+        name: metaName || email.split('@')[0] || 'User',
+        email,
+        phone: su.phone || 'Not provided',
+        avatarUrl: typeof su.user_metadata?.avatar_url === 'string' ? su.user_metadata.avatar_url : undefined,
+        provider: isGoogle ? 'Google' : 'Email',
+        registrationDate: su.created_at || new Date().toISOString(),
+        lastLoginAt: su.last_sign_in_at || su.created_at || new Date().toISOString(),
+        accountStatus: 'Active',
+        statusReason: undefined,
+        emailVerified: Boolean(su.email_confirmed_at),
+        savedPropertiesCount: 0,
+        savedPropertyIds: [],
+        comparedPropertiesCount: 0,
+        comparedPropertyIds: [],
+        scheduledVisitsCount: 0,
+        bookingsCount: 0,
+        savedDesignsCount: 0,
+        interiorProjectsCount: 0,
+        constructionProjectsCount: 0,
+        reportedIssuesCount: 0,
+        deletionRequested: false,
+        communicationPreferences: { transactional: true, promotional: true },
+        activityHistory: [],
+      };
+    });
+
+  return [...localUsers, ...mergedSupaUsers];
 }
 
 export function listAdminSellers(): AdminSellerDTO[] {
@@ -2706,11 +2775,30 @@ export function restoreDatabaseBackup(
 // ============================================================================
 // 10. REAL DATABASE OVERVIEW METRICS, CHARTS, RECENT ACTIVITIES & HEALTH
 // ============================================================================
-export function computeDashboardOverview(params?: {
+export async function computeDashboardOverview(params?: {
   range?: 'today' | '7d' | '30d' | '3m' | '6m' | 'year' | 'custom';
   from?: string;
   to?: string;
 }) {
+  await hydrateSharedFiles([
+    'users.json',
+    'seller-registrations.json',
+    'professionals.json',
+    'admin-properties.json',
+    'admin-property-overrides.json',
+    'admin-managed-projects.json',
+    'admin-visits.json',
+    'admin-bookings.json',
+    'admin-support-tickets.json',
+    'admin-ai-logs.json',
+    'admin-activity-logs.json',
+    'admin-documents-meta.json',
+    'admin-fraud-alerts.json',
+    'admin-notifications.json',
+    'studio-projects.json',
+    'comparisons.json',
+  ]);
+
   const now = new Date();
   const range = params?.range || '30d';
   let startMs = now.getTime() - 30 * 86400000;
@@ -2735,7 +2823,7 @@ export function computeDashboardOverview(params?: {
     return Math.round(((curr - prev) / prev) * 100);
   };
 
-  const users = listAdminUsers();
+  const users = await listMergedAdminUsers();
   const sellers = listAdminSellers();
   const properties = listAllAdminProperties();
   const studioDesigns = listStudioProjects();

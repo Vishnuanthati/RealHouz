@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cookies } from 'next/headers';
+import { getDataRoot } from './data-dir';
 
 export const SESSION_COOKIE_NAME = 'bv_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -20,7 +21,7 @@ export interface SessionUser {
   sv?: number;
 }
 
-const DATA_DIR = path.join(process.cwd(), '.data');
+const DATA_DIR = getDataRoot();
 const SECRET_FILE = path.join(DATA_DIR, '.session-secret');
 const ADMIN_AUTH_FILE = path.join(DATA_DIR, 'admin-auth.json');
 const SESSION_REVOCATIONS_FILE = path.join(DATA_DIR, 'session-revocations.json');

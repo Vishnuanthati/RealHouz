@@ -64,7 +64,8 @@ import { POST as publicSignInPOST } from '../src/app/api/auth/signin/route';
 import { POST as publicUserAuthPOST } from '../src/app/api/auth/user/route';
 import { POST as assistantPOST } from '../src/app/api/assistant/route';
 
-const DATA_ROOT = path.join(process.cwd(), '.data');
+import { getDataRoot } from '../src/lib/data-dir';
+const DATA_ROOT = getDataRoot();
 
 describe('RealHouz Complete Admin Dashboard & Synchronization Validation Suite', () => {
   const snapshotBefore: Record<string, string | null> = {};
@@ -785,7 +786,7 @@ describe('RealHouz Complete Admin Dashboard & Synchronization Validation Suite',
     expect(await reportCsv.text()).toContain('Kokapet Courtyard Villa Build');
 
     // Dashboard overview & Global Search accuracy
-    const overview = computeDashboardOverview({ range: '30d' });
+    const overview = await computeDashboardOverview({ range: '30d' });
     expect(overview.summary.totalPropertyListings.count).toBeGreaterThan(60);
     expect(overview.summary.totalBookings.count).toBeGreaterThanOrEqual(1);
 

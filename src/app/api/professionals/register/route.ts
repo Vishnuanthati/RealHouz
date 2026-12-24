@@ -12,6 +12,7 @@ import {
   createProfessionalRegistration,
   updateProfessionalEmailNotification,
 } from '@/lib/professional-store';
+import { flushCloudSync, hydrateSharedFiles } from '@/lib/cloud-store';
 
 const ALLOWED_MIME = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/jpg']);
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -66,6 +67,7 @@ const registrationPayloadSchema = z.object({
 
 export async function POST(req: Request) {
   try {
+    await hydrateSharedFiles(['professionals.json', 'seller-registrations.json']);
     const form = await req.formData();
     const rawPayload = form.get('payload');
     if (typeof rawPayload !== 'string' || !rawPayload.trim()) {
@@ -195,6 +197,7 @@ export async function POST(req: Request) {
       registrationId: created.registrationId,
     });
     updateProfessionalEmailNotification(created.id, emailMeta);
+    await flushCloudSync('professionals.json');
 
     return NextResponse.json(
       {

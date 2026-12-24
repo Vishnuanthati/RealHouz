@@ -4,6 +4,7 @@ import {
   isValidCategoryId,
 } from '@/lib/professional-catalog';
 import { listPublicApprovedProfessionals } from '@/lib/professional-store';
+import { hydrateSharedFiles } from '@/lib/cloud-store';
 
 export async function GET(req: NextRequest) {
   const categoryParam = req.nextUrl.searchParams.get('category') || undefined;
@@ -13,6 +14,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ professionals: [] });
   }
 
+  await hydrateSharedFiles(['professionals.json']);
   const category = categoryParam && isValidCategoryId(categoryParam) ? categoryParam : undefined;
   const professionals = listPublicApprovedProfessionals({
     category,

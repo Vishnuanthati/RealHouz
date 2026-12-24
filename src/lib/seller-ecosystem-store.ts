@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { syncJsonWriteToCloud } from './cloud-store';
+import { getDataRoot } from './data-dir';
 
 export type DiscountType =
   | 'Percentage Discount'
@@ -249,7 +251,7 @@ export interface SellerProfilePreferences {
   updatedAt: string;
 }
 
-const DATA_ROOT = path.join(process.cwd(), '.data');
+const DATA_ROOT = getDataRoot();
 const EXTRAS_FILE = path.join(DATA_ROOT, 'seller-property-extras.json');
 const DISCOUNTS_FILE = path.join(DATA_ROOT, 'property-discounts.json');
 const ENQUIRIES_FILE = path.join(DATA_ROOT, 'seller-enquiries.json');
@@ -280,9 +282,13 @@ function readJson<T>(filePath: string, fallback: T): T {
 
 function writeJson<T>(filePath: string, data: T) {
   ensureDirs();
+  const serialized = JSON.stringify(data, null, 2);
   const tmp = `${filePath}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
+  fs.writeFileSync(tmp, serialized, 'utf8');
   fs.renameSync(tmp, filePath);
+  if (path.dirname(filePath) === DATA_ROOT && filePath.endsWith('.json')) {
+    syncJsonWriteToCloud(path.basename(filePath), serialized);
+  }
 }
 
 // ---------------- PROPERTY EXTRAS & MEDIA ----------------

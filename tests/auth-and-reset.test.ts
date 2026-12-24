@@ -22,9 +22,10 @@ import {
   RESET_TOKEN_TTL_MS,
 } from '../src/lib/password-reset-store';
 import { createLocalUser, findUserByEmail, upsertGoogleUser } from '../src/lib/user-store';
+import { getDataRoot } from '../src/lib/data-dir';
 import { startTestSmtpServer } from './helpers/smtp-test-server';
 
-const DATA_ROOT = path.join(process.cwd(), '.data');
+const DATA_ROOT = getDataRoot();
 const TEST_EMAILS: string[] = [];
 
 let smtpServer: Awaited<ReturnType<typeof startTestSmtpServer>>;

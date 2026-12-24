@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
   const from = sp.get('from') || undefined;
   const to = sp.get('to') || undefined;
 
-  const overview = computeDashboardOverview({ range, from, to });
+  const overview = await computeDashboardOverview({ range, from, to });
   return NextResponse.json({
     admin: auth.admin,
     ...overview,

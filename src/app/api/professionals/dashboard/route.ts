@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth-server';
 import {
+  findProfessionalByEmailOrUsername,
   findProfessionalById,
   listProfessionalNotifications,
   listQuotationsForProfessional,
@@ -8,6 +9,7 @@ import {
   toAdminProfessionalDTO,
   updateProfessionalProfile,
 } from '@/lib/professional-store';
+import { flushCloudSync, hydrateSharedFiles } from '@/lib/cloud-store';
 
 export async function GET() {
   const session = await getSessionUser();
@@ -15,7 +17,14 @@ export async function GET() {
     return NextResponse.json({ error: 'Professional authentication required.' }, { status: 403 });
   }
 
-  const record = findProfessionalById(session.id);
+  await hydrateSharedFiles([
+    'professionals.json',
+    'professional-quotations.json',
+    'professional-notifications.json',
+  ]);
+
+  const record =
+    findProfessionalById(session.id) || findProfessionalByEmailOrUsername(session.email);
   if (!record) {
     return NextResponse.json({ error: 'Professional account not found.' }, { status: 404 });
   }
@@ -40,7 +49,10 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: 'Professional authentication required.' }, { status: 403 });
   }
 
-  const record = findProfessionalById(session.id);
+  await hydrateSharedFiles(['professionals.json', 'professional-notifications.json']);
+
+  const record =
+    findProfessionalById(session.id) || findProfessionalByEmailOrUsername(session.email);
   if (!record || record.status !== 'Approved' || record.accountStatus !== 'Active') {
     return NextResponse.json({ error: 'Active approved professional account required.' }, { status: 403 });
   }
@@ -84,6 +96,7 @@ export async function PATCH(req: Request) {
     if (!updated) {
       return NextResponse.json({ error: 'Unable to update profile.' }, { status: 404 });
     }
+    await flushCloudSync('professionals.json');
 
     return NextResponse.json({ ok: true, profile: updated });
   } catch (err) {

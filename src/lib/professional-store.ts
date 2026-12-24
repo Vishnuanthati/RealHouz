@@ -14,6 +14,8 @@ import {
 } from './professional-catalog';
 import { findSellerByEmail, type EmailNotificationMeta } from './seller-store';
 import { hashPassword } from './auth-server';
+import { syncJsonWriteToCloud, uploadBinaryToCloud } from './cloud-store';
+import { getDataRoot } from './data-dir';
 
 export interface StoredProfessionalDocument {
   key: string;
@@ -240,22 +242,23 @@ export interface ProfessionalNotificationRecord {
   createdAt: string;
 }
 
-const DATA_ROOT = path.join(process.cwd(), '.data');
+const DATA_ROOT = getDataRoot();
 const PRO_FILE = path.join(DATA_ROOT, 'professionals.json');
 const QUOTES_FILE = path.join(DATA_ROOT, 'professional-quotations.json');
 const NOTIFS_FILE = path.join(DATA_ROOT, 'professional-notifications.json');
 const PRO_DOCS_ROOT = path.join(DATA_ROOT, 'documents', 'professionals');
 
 function ensureDirs() {
-  fs.mkdirSync(DATA_ROOT, { recursive: true });
-  fs.mkdirSync(PRO_DOCS_ROOT, { recursive: true });
+  fs.mkdirSync(getDataRoot(), { recursive: true });
+  fs.mkdirSync(path.join(getDataRoot(), 'documents', 'professionals'), { recursive: true });
 }
 
 function readJsonArray<T>(filePath: string): T[] {
   ensureDirs();
-  if (!fs.existsSync(filePath)) return [];
+  const resolved = path.join(getDataRoot(), path.basename(filePath));
+  if (!fs.existsSync(resolved)) return [];
   try {
-    const raw = fs.readFileSync(filePath, 'utf8');
+    const raw = fs.readFileSync(resolved, 'utf8');
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as T[]) : [];
   } catch {
@@ -265,9 +268,13 @@ function readJsonArray<T>(filePath: string): T[] {
 
 function writeJsonArray<T>(filePath: string, records: T[]) {
   ensureDirs();
-  const tmpFile = `${filePath}.${crypto.randomUUID()}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(records, null, 2), 'utf8');
-  fs.renameSync(tmpFile, filePath);
+  const filename = path.basename(filePath);
+  const resolved = path.join(getDataRoot(), filename);
+  const serialized = JSON.stringify(records, null, 2);
+  const tmpFile = `${resolved}.${crypto.randomUUID()}.tmp`;
+  fs.writeFileSync(tmpFile, serialized, 'utf8');
+  fs.renameSync(tmpFile, resolved);
+  syncJsonWriteToCloud(filename, serialized);
 }
 
 function sanitizeFilename(name: string): string {
@@ -415,11 +422,16 @@ export async function saveProfessionalDocumentFile(
   label: string,
   file: File
 ): Promise<StoredProfessionalDocument> {
-  const dir = path.join(PRO_DOCS_ROOT, professionalId);
+  const dir = path.join(getDataRoot(), 'documents', 'professionals', professionalId);
   fs.mkdirSync(dir, { recursive: true });
   const storedFilename = `${docKey}-${Date.now()}-${sanitizeFilename(file.name)}`;
   const buf = Buffer.from(await file.arrayBuffer());
   fs.writeFileSync(path.join(dir, storedFilename), buf);
+  await uploadBinaryToCloud(
+    `documents/professionals/${professionalId}/${storedFilename}`,
+    buf,
+    file.type
+  );
   return {
     key: docKey,
     label,

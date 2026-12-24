@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { normalizeEmail } from '@/lib/user-store';
+import { getDataRoot } from '@/lib/data-dir';
 
 export type ResetAccountRole = 'buyer' | 'seller' | 'admin';
 
@@ -20,7 +21,7 @@ interface RateLimitStore {
   ipRequests: Record<string, number[]>;
 }
 
-const DATA_ROOT = path.join(process.cwd(), '.data');
+const DATA_ROOT = getDataRoot();
 const RESET_FILE = path.join(DATA_ROOT, 'password-resets.json');
 const RATE_LIMIT_FILE = path.join(DATA_ROOT, 'reset-rate-limits.json');
 export const RESET_TOKEN_TTL_MS = 15 * 60 * 1000; // 15 minutes

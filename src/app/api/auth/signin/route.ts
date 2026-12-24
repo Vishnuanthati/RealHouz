@@ -12,6 +12,7 @@ import {
   findProfessionalByEmailOrUsername,
   recordProfessionalLogin,
 } from '@/lib/professional-store';
+import { hydrateSharedFiles } from '@/lib/cloud-store';
 
 const signInSchema = z.object({
   role: z.enum(['seller', 'admin']),
@@ -43,6 +44,12 @@ export async function POST(req: Request) {
     }
 
     const { role, email, password } = parsed.data;
+
+    await hydrateSharedFiles([
+      'admin-accounts.json',
+      'seller-registrations.json',
+      'professionals.json',
+    ]);
 
     if (role === 'admin') {
       const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
