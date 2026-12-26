@@ -4,6 +4,8 @@ import {
   getSessionCookieOptions,
   getSessionUser,
   SESSION_COOKIE_NAME,
+  SIGN_IN_TIMEOUT_MS,
+  SIGN_IN_TIMEOUT_MESSAGE,
   signSessionToken,
   validatePasswordStrength,
 } from '@/lib/auth-server';
@@ -21,12 +23,11 @@ import {
   recordLocalUserLogin,
   syncPasswordAccountFromAuth,
   updateLocalUserPassword,
-  verifyLocalUserCredentials,
 } from '@/lib/user-store';
 import { verifyPassword } from '@/lib/auth-server';
 import { findSellerByEmailOrUsername, recordSellerLogin } from '@/lib/seller-store';
 import { findProfessionalByEmailOrUsername, recordProfessionalLogin } from '@/lib/professional-store';
-import { hydrateSharedFiles } from '@/lib/cloud-store';
+import { hydrateSignInFiles } from '@/lib/cloud-store';
 
 const normalizedEmailSchema = z
   .string()
@@ -323,7 +324,8 @@ export async function POST(req: Request) {
     }
 
     if (input.mode === 'signin') {
-      await hydrateSharedFiles(['users.json', 'seller-registrations.json', 'professionals.json']);
+      const deadline = AbortSignal.timeout(SIGN_IN_TIMEOUT_MS);
+      await hydrateSignInFiles(['users.json'], deadline);
       const email = normalizeEmail(input.email);
       const localRecord = findUserByEmail(email);
       if (localRecord) {
@@ -349,20 +351,19 @@ export async function POST(req: Request) {
           );
         }
 
-        const verified = verifyLocalUserCredentials(email, input.password);
-        if (!verified) {
+        if (!verifyPassword(input.password, localRecord.passwordHash)) {
           return NextResponse.json(
             { error: 'Invalid email address or password.' },
             { status: 401 }
           );
         }
 
-        recordLocalUserLogin(verified.email);
+        recordLocalUserLogin(localRecord.email);
 
         const user = {
-          id: verified.id,
-          name: verified.name,
-          email: verified.email,
+          id: localRecord.id,
+          name: localRecord.name,
+          email: localRecord.email,
           role: 'buyer' as const,
         };
         const token = signSessionToken(user);
@@ -374,12 +375,13 @@ export async function POST(req: Request) {
       // If no local record exists yet and Supabase is configured, authenticate against Supabase
       if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
         try {
-          const db = await serverDb();
+          const db = await serverDb(deadline);
           const { data, error } = await db.auth.signInWithPassword({
             email,
             password: input.password,
           });
 
+          deadline.throwIfAborted();
           if (error || !data.user) {
             const rawMsg = error?.message || '';
             if (/email not confirmed/i.test(rawMsg)) {
@@ -420,6 +422,7 @@ export async function POST(req: Request) {
           res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions(req));
           return res;
         } catch {
+          deadline.throwIfAborted();
           return NextResponse.json(
             { error: 'Invalid email address or password.' },
             { status: 401 }
@@ -428,6 +431,7 @@ export async function POST(req: Request) {
       }
 
       // Also allow approved Sellers and BuildConnect Professionals to sign in seamlessly
+      await hydrateSignInFiles(['seller-registrations.json', 'professionals.json'], deadline);
       const seller = findSellerByEmailOrUsername(email);
       if (seller && verifyPassword(input.password, seller.passwordHash)) {
         if (
@@ -585,6 +589,9 @@ export async function POST(req: Request) {
       message: 'Use the Forgot Password flow to receive a password reset link by email.',
     });
   } catch (err) {
+    if (err instanceof DOMException && err.name === 'TimeoutError') {
+      return NextResponse.json({ error: SIGN_IN_TIMEOUT_MESSAGE }, { status: 503 });
+    }
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Unable to process account request.' },
       { status: 400 }

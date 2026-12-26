@@ -176,7 +176,6 @@ export default function HeroSection({
   const containerRef = useRef<HTMLElement>(null);
   const targetProgressRef = useRef(0);
   const smoothProgressRef = useRef(0);
-  const pointerRef = useRef({ x: 0, y: 0 });
 
   const [progress, setProgress] = useState(0);
   const [pointer, setPointer] = useState({ x: 0, y: 0 });
@@ -191,27 +190,14 @@ export default function HeroSection({
     return () => clearTimeout(timer);
   }, [reducedMotion]);
 
-  // Continuous scroll listener + rAF smoothing for silky-smooth architectural walkthrough
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
-    const updateTarget = () => {
-      const rect = el.getBoundingClientRect();
-      const scrollable = Math.max(1, el.offsetHeight - window.innerHeight);
-      targetProgressRef.current = Math.max(0, Math.min(1, -rect.top / scrollable));
-    };
-
-    updateTarget();
-    window.addEventListener('scroll', updateTarget, { passive: true });
-    window.addEventListener('resize', updateTarget, { passive: true });
-
     if (reducedMotion) {
+      smoothProgressRef.current = 0;
       setProgress(0);
-      return () => {
-        window.removeEventListener('scroll', updateTarget);
-        window.removeEventListener('resize', updateTarget);
-      };
+      return;
     }
 
     let rafId = 0;
@@ -219,13 +205,27 @@ export default function HeroSection({
       const target = targetProgressRef.current;
       const current = smoothProgressRef.current;
       const next = current + (target - current) * 0.14;
-      if (Math.abs(next - current) > 0.00025) {
-        smoothProgressRef.current = next;
-        setProgress(next);
+      if (Math.abs(next - current) <= 0.00025) {
+        smoothProgressRef.current = target;
+        setProgress(target);
+        rafId = 0;
+        return;
       }
+      smoothProgressRef.current = next;
+      setProgress(next);
       rafId = requestAnimationFrame(tick);
     };
-    rafId = requestAnimationFrame(tick);
+    const updateTarget = () => {
+      const rect = el.getBoundingClientRect();
+      const scrollable = Math.max(1, el.offsetHeight - window.innerHeight);
+      targetProgressRef.current = Math.max(0, Math.min(1, -rect.top / scrollable));
+      if (!rafId && targetProgressRef.current !== smoothProgressRef.current) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    updateTarget();
+    window.addEventListener('scroll', updateTarget, { passive: true });
+    window.addEventListener('resize', updateTarget, { passive: true });
 
     return () => {
       cancelAnimationFrame(rafId);
@@ -249,7 +249,6 @@ export default function HeroSection({
         if (reducedMotion) return;
         const nx = e.clientX / window.innerWidth - 0.5;
         const ny = e.clientY / window.innerHeight - 0.5;
-        pointerRef.current = { x: nx, y: ny };
         setPointer({ x: nx, y: ny });
       }}
       className={`scroll-mt-[76px] relative w-full select-none ${
@@ -262,6 +261,8 @@ export default function HeroSection({
         {/* ================================================================ */}
         <div className="pointer-events-none absolute inset-0">
           {WALKTHROUGH_STAGES.map((stage, idx) => {
+            // The layers overlap in the viewport, so native lazy loading alone fetches every image.
+            if (Math.abs(idx - activeIdx) > (reducedMotion ? 0 : 1)) return null;
             // Compute overlapping cross-dissolve opacity & continuous dolly progress
             const dist = scaledProgress - idx;
             const opacity =
@@ -296,7 +297,7 @@ export default function HeroSection({
                 <img
                   src={stage.image}
                   alt={stage.imageAlt}
-                  loading={idx <= 1 ? 'eager' : 'lazy'}
+                  fetchPriority={idx === 0 ? 'high' : 'auto'}
                   style={{
                     transform: reducedMotion
                       ? 'scale(1.02)'

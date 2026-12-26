@@ -112,16 +112,10 @@ export function SiteShellProvider({ children }: { children: React.ReactNode }) {
         data: { user: sbUser },
       } = await db.auth.getUser();
       if (!sbUser) return null;
-      const { data: profile } = await db
-        .from('profiles')
-        .select('*')
-        .eq('id', sbUser.id)
-        .maybeSingle();
-      const { data: assignments } = await db
-        .from('assignments')
-        .select('*')
-        .eq('seller_id', sbUser.id)
-        .eq('active', true);
+      const [{ data: profile }, { data: assignments }] = await Promise.all([
+        db.from('profiles').select('display_name,is_admin').eq('id', sbUser.id).maybeSingle(),
+        db.from('assignments').select('seller_id').eq('seller_id', sbUser.id).eq('active', true).limit(1),
+      ]);
       const resolved: Identity = {
         id: sbUser.id,
         name:
@@ -170,22 +164,25 @@ export function SiteShellProvider({ children }: { children: React.ReactNode }) {
 
     if (!configured) return;
 
-    void refreshAuthUser();
-
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const {
       data: { subscription },
-    } = browserDb().auth.onAuthStateChange((event) => {
+    } = browserDb().auth.onAuthStateChange((event, session) => {
+      clearTimeout(refreshTimer);
       if (event === 'SIGNED_OUT') {
         setUser(null);
       } else if (event === 'PASSWORD_RECOVERY') {
-        void refreshAuthUser();
         router.push('/reset-password');
-      } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-        void refreshAuthUser();
+      } else if (session && (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+        // Let Supabase finish processing the auth event before requesting user data.
+        refreshTimer = setTimeout(() => void refreshAuthUser(), 0);
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      clearTimeout(refreshTimer);
+      subscription.unsubscribe();
+    };
   }, [refreshAuthUser, router]);
 
   useEffect(() => {
@@ -1006,14 +1003,23 @@ function SiteNavbar({
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => openAuth()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DEC8] bg-white px-2.5 py-1.5 text-[12px] font-semibold text-[#1C1710] shadow-xs transition hover:border-[#DBB42C] hover:bg-[#FFFFFF] hover:text-[#1C1710] sm:gap-2 sm:px-4 sm:py-2 sm:text-[13px]"
+              <form
+                action="/"
+                method="get"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  openAuth();
+                }}
               >
-                <span>Sign In</span>
-                <ArrowUpRight size={15} className="text-[#926C15]" />
-              </button>
+                <input type="hidden" name="signin" value="1" />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DEC8] bg-white px-2.5 py-1.5 text-[12px] font-semibold text-[#1C1710] shadow-xs transition hover:border-[#DBB42C] hover:bg-[#FFFFFF] hover:text-[#1C1710] sm:gap-2 sm:px-4 sm:py-2 sm:text-[13px]"
+                >
+                  <span>Sign In</span>
+                  <ArrowUpRight size={15} className="text-[#926C15]" />
+                </button>
+              </form>
             )}
 
             <button

@@ -3,6 +3,8 @@ import { z } from 'zod';
 import {
   getSessionCookieOptions,
   SESSION_COOKIE_NAME,
+  SIGN_IN_TIMEOUT_MS,
+  SIGN_IN_TIMEOUT_MESSAGE,
   signSessionToken,
   verifyPassword,
 } from '@/lib/auth-server';
@@ -12,7 +14,7 @@ import {
   findProfessionalByEmailOrUsername,
   recordProfessionalLogin,
 } from '@/lib/professional-store';
-import { hydrateSharedFiles } from '@/lib/cloud-store';
+import { hydrateSignInFiles } from '@/lib/cloud-store';
 
 const signInSchema = z.object({
   role: z.enum(['seller', 'admin']),
@@ -44,14 +46,10 @@ export async function POST(req: Request) {
     }
 
     const { role, email, password } = parsed.data;
-
-    await hydrateSharedFiles([
-      'admin-accounts.json',
-      'seller-registrations.json',
-      'professionals.json',
-    ]);
+    const deadline = AbortSignal.timeout(SIGN_IN_TIMEOUT_MS);
 
     if (role === 'admin') {
+      await hydrateSignInFiles(['admin-accounts.json'], deadline);
       const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
       const ua = req.headers.get('user-agent') || 'Browser';
       const authRes = authenticateAdminAccount({
@@ -90,6 +88,7 @@ export async function POST(req: Request) {
     }
 
     // Others Sign In: supports both Property Sellers and BuildConnect Professionals (by email or username)
+    await hydrateSignInFiles(['seller-registrations.json', 'professionals.json'], deadline);
     const seller = findSellerByEmailOrUsername(email);
     if (seller) {
       if (!verifyPassword(password, seller.passwordHash)) {
@@ -218,7 +217,10 @@ export async function POST(req: Request) {
     };
     const token = signSessionToken(user);
     return buildCookieResponse(req, { user, redirectTo: '/professional-dashboard' }, token);
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      return NextResponse.json({ error: SIGN_IN_TIMEOUT_MESSAGE }, { status: 503 });
+    }
     return NextResponse.json({ error: 'Unable to sign in. Please try again.' }, { status: 400 });
   }
 }

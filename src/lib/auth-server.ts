@@ -5,6 +5,8 @@ import { cookies } from 'next/headers';
 import { getDataRoot } from './data-dir';
 
 export const SESSION_COOKIE_NAME = 'bv_session';
+export const SIGN_IN_TIMEOUT_MS = 10_000;
+export const SIGN_IN_TIMEOUT_MESSAGE = 'The account service is taking too long to respond. Please try signing in again.';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
 export interface SessionUser {
@@ -63,10 +65,8 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   return crypto.timingSafeEqual(expectedBuf, actualBuf);
 }
 
-// Pre-computed scrypt hash for default local admin credentials when env vars are not provided.
-// Override in production via REALHOUZ_ADMIN_EMAIL / BUILDVISTA_ADMIN_EMAIL and REALHOUZ_ADMIN_PASSWORD.
 const DEFAULT_ADMIN_EMAIL = 'admin@realhouz.in';
-const DEFAULT_ADMIN_HASH = hashPassword('BuildVista@Admin2026');
+let defaultAdminHash: string | undefined;
 
 interface AdminAuthOverride {
   email: string;
@@ -162,8 +162,9 @@ export function verifyAdminCredentials(email: string, password: string): {
     return { valid: match, adminEmail: configuredEmail, adminName };
   }
 
+  defaultAdminHash ??= hashPassword('BuildVista@Admin2026');
   return {
-    valid: verifyPassword(password, DEFAULT_ADMIN_HASH),
+    valid: verifyPassword(password, defaultAdminHash),
     adminEmail: configuredEmail,
     adminName,
   };

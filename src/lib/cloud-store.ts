@@ -10,6 +10,7 @@ const SHARED_FILES_PREFIX = 'shared-files';
 const HYDRATE_TTL_MS = 3000;
 
 const lastHydratedAt = new Map<string, number>();
+const pendingDownloads = new Map<string, Promise<void>>();
 const pendingUploads = new Map<string, Promise<void>>();
 
 function isCloudSyncEnabled(): boolean {
@@ -82,13 +83,24 @@ export async function hydrateSharedFile(
 ): Promise<void> {
   if (!isCloudSyncEnabled()) return;
 
+  const downloading = pendingDownloads.get(filename);
+  if (downloading) return downloading;
+
   const now = Date.now();
   const prev = lastHydratedAt.get(filename) ?? 0;
   if (!options?.force && now - prev < HYDRATE_TTL_MS) {
     return;
   }
-  lastHydratedAt.set(filename, now);
+  const task = downloadSharedFile(filename);
+  pendingDownloads.set(filename, task);
+  try {
+    await task;
+  } finally {
+    pendingDownloads.delete(filename);
+  }
+}
 
+async function downloadSharedFile(filename: string): Promise<void> {
   const key = `${SHARED_STORE_PREFIX}/${filename}`;
   // Wait for any in-flight local write to finish uploading before downloading
   const inflight = pendingUploads.get(key);
@@ -98,29 +110,34 @@ export async function hydrateSharedFile(
   }
 
   const localPath = path.join(getDataRoot(), filename);
+  const lastWriteOrRead = lastHydratedAt.get(filename);
   try {
     const db = adminDb();
     const { data, error } = await db.storage.from(BUCKET).download(key);
     if (!error && data) {
       const text = await data.text();
+      if (lastHydratedAt.get(filename) !== lastWriteOrRead || pendingUploads.has(key)) return;
       if (text.trim().length > 0) {
         // Validate JSON before overwriting local cache
         JSON.parse(text);
         writeAtomicLocal(localPath, text);
+        lastHydratedAt.set(filename, Date.now());
         return;
       }
     }
 
     // If cloud copy doesn't exist yet and local file exists, seed cloud from local
-    if (fs.existsSync(localPath)) {
+    const missing = error?.statusCode === '404' || error?.status === 404;
+    if (missing && fs.existsSync(localPath)) {
       const localText = fs.readFileSync(localPath, 'utf8');
       if (localText.trim().length > 0) {
         await db.storage.from(BUCKET).upload(key, Buffer.from(localText, 'utf8'), {
           contentType: 'application/json',
-          upsert: true,
+          upsert: false,
         });
       }
     }
+    if (missing) lastHydratedAt.set(filename, Date.now());
   } catch {
     // Keep local fallback if cloud is temporarily unreachable
   }
@@ -136,6 +153,22 @@ export async function hydrateSharedFiles(
   if (!isCloudSyncEnabled() || filenames.length === 0) return;
   const unique = Array.from(new Set(filenames));
   await Promise.all(unique.map((f) => hydrateSharedFile(f, options)));
+}
+
+// The shared refresh may also serve other requests. Stop waiting for this login
+// at its deadline without cancelling the refresh for those callers.
+export async function hydrateSignInFiles(filenames: string[], signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted();
+  let onTimeout: () => void;
+  const timeout = new Promise<never>((_, reject) => {
+    onTimeout = () => reject(signal.reason);
+    signal.addEventListener('abort', onTimeout, { once: true });
+  });
+  try {
+    await Promise.race([hydrateSharedFiles(filenames), timeout]);
+  } finally {
+    signal.removeEventListener('abort', onTimeout!);
+  }
 }
 
 /**

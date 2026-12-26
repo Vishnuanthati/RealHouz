@@ -1,5 +1,5 @@
 import { createServerClient } from '@supabase/ssr';
-import type { EmailOtpType } from '@supabase/supabase-js';
+import type { EmailOtpType, User } from '@supabase/supabase-js';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   getSessionCookieOptions,
@@ -80,47 +80,45 @@ export async function GET(req: NextRequest) {
     },
   });
 
-  async function redirectWithSessionCookies(destination: URL) {
+  let verifiedUser: User | null = null;
+
+  function redirectWithSessionCookies(destination: URL) {
     const res = NextResponse.redirect(destination);
     pendingCookies.forEach(({ name, value, options }) => {
       res.cookies.set(name, value, options);
     });
 
     // Synchronize verified Supabase Google user into BuildVista signed session cookie cleanly
-    if (typeof db.auth.getUser === 'function') {
+    const user = verifiedUser;
+    if (user?.email) {
       try {
-        const {
-          data: { user },
-        } = await db.auth.getUser();
-        if (user?.email) {
-          const provider = String(user.app_metadata?.provider || '');
-          const isGoogle =
-            provider === 'google' ||
-            Boolean(user.identities?.some((identity) => identity.provider === 'google'));
+        const provider = String(user.app_metadata?.provider || '');
+        const isGoogle =
+          provider === 'google' ||
+          Boolean(user.identities?.some((identity) => identity.provider === 'google'));
 
-          if (isGoogle) {
-            const displayName =
-              String(user.user_metadata?.full_name || user.user_metadata?.name || '').trim() ||
-              user.email.split('@')[0] ||
-              'Member';
-            const stored = upsertGoogleUser({
-              email: user.email,
-              name: displayName,
-              googleSub: String(
-                user.user_metadata?.provider_id || user.user_metadata?.sub || user.id
-              ),
-              emailVerified: Boolean(
-                user.email_confirmed_at || user.user_metadata?.email_verified !== false
-              ),
-            });
-            const token = signSessionToken({
-              id: stored.id,
-              name: stored.name,
-              email: stored.email,
-              role: 'buyer',
-            });
-            res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions(req));
-          }
+        if (isGoogle) {
+          const displayName =
+            String(user.user_metadata?.full_name || user.user_metadata?.name || '').trim() ||
+            user.email.split('@')[0] ||
+            'Member';
+          const stored = upsertGoogleUser({
+            email: user.email,
+            name: displayName,
+            googleSub: String(
+              user.user_metadata?.provider_id || user.user_metadata?.sub || user.id
+            ),
+            emailVerified: Boolean(
+              user.email_confirmed_at || user.user_metadata?.email_verified !== false
+            ),
+          });
+          const token = signSessionToken({
+            id: stored.id,
+            name: stored.name,
+            email: stored.email,
+            role: 'buyer',
+          });
+          res.cookies.set(SESSION_COOKIE_NAME, token, getSessionCookieOptions(req));
         }
       } catch {
         // Supabase session cookies already applied above
@@ -134,19 +132,21 @@ export async function GET(req: NextRequest) {
   let failureMessage = '';
 
   if (code) {
-    const { error } = await db.auth.exchangeCodeForSession(code);
+    const { data, error } = await db.auth.exchangeCodeForSession(code);
     if (!error) {
       verified = true;
+      verifiedUser = data?.user ?? null;
     } else {
       failureMessage = error.message;
     }
   } else if (tokenHash && rawType && VALID_OTP_TYPES.has(rawType as EmailOtpType)) {
-    const { error } = await db.auth.verifyOtp({
+    const { data, error } = await db.auth.verifyOtp({
       token_hash: tokenHash,
       type: rawType as EmailOtpType,
     });
     if (!error) {
       verified = true;
+      verifiedUser = data?.user ?? null;
     } else {
       failureMessage = error.message;
     }
