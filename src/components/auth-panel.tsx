@@ -707,15 +707,15 @@ export default function AuthPanel({
               </div>
             )}
             <label>
-              {role === 'admin' ? 'Email address' : 'Email address or username'}
+              Email address
               <input
                 name="email"
-                type={role === 'admin' ? 'email' : 'text'}
+                type="email"
                 required
-                autoComplete="username"
+                autoComplete="email"
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
-                placeholder={role === 'admin' ? 'admin@realhouz.in' : 'seller@example.com or username'}
+                placeholder={role === 'admin' ? 'admin@realhouz.in' : 'you@example.com'}
               />
             </label>
             <div className="mb-1">

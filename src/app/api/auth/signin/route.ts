@@ -21,7 +21,7 @@ const signInSchema = z.object({
   email: z
     .string()
     .transform((val) => val.trim().toLowerCase())
-    .pipe(z.string().min(1, 'Enter your email address or username.')),
+    .pipe(z.string().min(1, 'Enter your email address.')),
   password: z.string().min(1, 'Enter your password.'),
 });
 

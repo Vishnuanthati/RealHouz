@@ -29,7 +29,7 @@ import ListingEvidence from './listing-evidence';
 const DISCOVER_SHOWCASE = [
   {
     id: 'plots',
-    badge: 'Telangana Plots',
+    badge: 'Featured Plots',
     title: 'Compare Road Widths, Facings & Setbacks',
     caption:
       'Explore corner and avenue plots across Kokapet, Mokila, Tellapur, Shamshabad, and Warangal with legal and buildability context.',
@@ -261,11 +261,11 @@ export default function Discovery({
       <div className="section-heading">
         <div>
           <span className="eyebrow">
-            <Compass size={14} /> TELANGANA PROPERTY DISCOVERY
+            <Compass size={14} /> PROPERTY DISCOVERY
           </span>
           <h1>Property discovery</h1>
           <p className="muted">
-            Filter plots, villas, apartments, offices and retail spaces across Telangana, compare
+            Filter plots, villas, apartments, offices and retail spaces, compare
             specifications side by side, and inspect cost breakdowns.
           </p>
         </div>

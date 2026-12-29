@@ -296,7 +296,7 @@ export default function EstimationReportActions({
   </div>
 
   <div class="notice">
-    <strong>Disclaimer &amp; Assumptions:</strong> Rates and quantities reflect realistic local Telangana residential construction benchmarks and configured admin rates. Final structural drawings, soil bearing capacity, setbacks, and municipal approvals must be verified by a licensed structural engineer and local planning authority prior to construction.
+    <strong>Disclaimer &amp; Assumptions:</strong> Rates and quantities reflect realistic local residential construction benchmarks and configured admin rates. Final structural drawings, soil bearing capacity, setbacks, and municipal approvals must be verified by a licensed structural engineer and local planning authority prior to construction.
   </div>
 </body>
 </html>`;

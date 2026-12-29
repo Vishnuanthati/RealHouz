@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { ArrowUpRight, ArrowRight, MapPin, Layers, Box, Search, Check, SlidersHorizontal, Compass, Grid2X2, Clock3, Download, Bookmark, RotateCw, Info, X, Plus, ShieldCheck, Send, MessageCircle, Leaf, House, Map, Upload, Sun, Moon, Expand, Sparkles, Footprints, Play, Pause } from 'lucide-react';
+import { ArrowUpRight, ArrowRight, MapPin, Layers, Box, Search, Check, SlidersHorizontal, Compass, Grid2X2, Clock3, Download, Bookmark, RotateCw, Info, X, Plus, ShieldCheck, Send, MessageCircle, Leaf, House, Map, Upload, Sun, Moon, Expand, Sparkles, Footprints, Play, Pause, Wand2, ArrowLeft } from 'lucide-react';
 import { Site, Design, sampleSite, concepts, calculate, geometry, fit, Feasibility, RULE_URL, RULE_VERSION, ZONE_URL, ScheduleInput, defaultSchedule, siteSchema, designSchema } from '@/lib/engine';
 import { Listing, listings, money } from '@/lib/data';
 import { browserDb, configured } from '@/lib/supabase-browser';
@@ -27,6 +27,7 @@ import CreateProjectStudio from './design-studio/create-project-studio';
 import StudioRequirementsSidebar from './studio/studio-requirements-sidebar';
 import ConstructionEstimates from './studio/construction-estimates';
 import InteriorStudioModal from './interior/interior-studio-modal';
+import AiInteriorRedesignSection from './interior/ai-interior-redesign-section';
 import type { CameraViewPreset } from './scene';
 import DiscoverPropertyCard from './discover/discover-property-card';
 import { normalizeBaseListing, type DiscoverInputLike } from '@/lib/discover-engine';
@@ -456,9 +457,9 @@ export default function StudioApp({ initialPage = 'home' }: { initialPage?: stri
       {page === 'home' && <>
         <section className="hero" aria-labelledby="home-title">
           <div className="hero-copy">
-            <div className="eyebrow"><MapPin size={15} /> Telangana real estate &amp; planning</div>
+            <div className="eyebrow"><MapPin size={15} /> Real estate &amp; architectural planning</div>
             <h1 id="home-title">Find your land.<br />Shape your <em>home.</em></h1>
-            <p>Explore plots and villas across Telangana. See what fits your site in 3D, then plan your construction timeline.</p>
+            <p>Explore plots and villas. See what fits your site in 3D, then plan your construction timeline.</p>
             <div className="hero-actions">
               <button className="button primary" onClick={() => go('plots')}>Browse plots <ArrowUpRight size={17} /></button>
               <button className="button secondary" onClick={() => openStudio()}><Box size={17} /> Open Building Studio</button>
@@ -519,11 +520,35 @@ export default function StudioApp({ initialPage = 'home' }: { initialPage?: stri
           </div>
         </section>
       )}
-      {page === 'studio' && <Studio interiorRooms={interiorRooms} site={site} setSite={setSite} design={design} setDesign={setDesign} config={studioConfig} setConfig={setStudioConfig} scheduleInput={scheduleInput} interiorSavedCost={interiorSavedCost} liveRateOverrides={liveRateOverrides} result={result} onResetAll={() => { setInteriorSavedCost(undefined); setInteriorRooms({}); setActiveProjectId(null); setActiveProjectName(null); }} onSave={saveProject} onVisit={() => requestVisit(active)} onExport={exportReport} onSchedule={setScheduleInput} onOpenInteriorPage={() => go('interior')} tell={tell} />}
+      {page === 'studio' && <Studio interiorRooms={interiorRooms} site={site} setSite={setSite} design={design} setDesign={setDesign} config={studioConfig} setConfig={setStudioConfig} scheduleInput={scheduleInput} interiorSavedCost={interiorSavedCost} liveRateOverrides={liveRateOverrides} result={result} onResetAll={() => { setInteriorSavedCost(undefined); setInteriorRooms({}); setActiveProjectId(null); setActiveProjectName(null); }} onSave={saveProject} onVisit={() => requestVisit(active)} onExport={exportReport} onSchedule={setScheduleInput} onOpenInteriorPage={() => go('interior')} onOpenAiInteriorPage={() => go('ai-interior')} tell={tell} />}
       {page === 'estimation' && <EstimationPage />}
       {page === 'buildconnect' && <BuildConnectPage />}
       {page === 'professional-dashboard' && <ProfessionalDashboard />}
-      {page === 'interior' && <InteriorStudioModal mode="page" open={true} design={design} studioConfig={studioConfig} initialRoomConfigs={interiorRooms} onDesignChange={setDesign} onSaveInterior={(configs, total) => { setInteriorRooms(configs); setInteriorSavedCost(total); tell('Interior design & room budget synced with Building Studio without double-counting.') }} onReturnToDesign={(configs, total) => { setInteriorRooms(configs); setInteriorSavedCost(total); go('studio') }} onCloseCancel={() => go('studio')} />}
+      {page === 'interior' && <InteriorStudioModal mode="page" open={true} design={design} studioConfig={studioConfig} initialRoomConfigs={interiorRooms} projectId={activeProjectId} ownerId={user?.id} showAiRedesign={false} onDesignChange={setDesign} onSaveInterior={(configs, total) => { setInteriorRooms(configs); setInteriorSavedCost(total); tell('Interior design & room budget synced with Building Studio without double-counting.') }} onReturnToDesign={(configs, total) => { setInteriorRooms(configs); setInteriorSavedCost(total); go('studio') }} onCloseCancel={() => go('studio')} />}
+      {page === 'ai-interior' && (
+        <div className="mx-auto w-full max-w-[1440px] space-y-4 px-3 py-4 sm:px-[2.5%]">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6DEC8] bg-white px-4 py-3 shadow-xs sm:px-5">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => go('studio')}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DEC8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1710] transition hover:border-[#926C15] hover:text-[#926C15]"
+              >
+                <ArrowLeft size={14} /> Your design
+              </button>
+              <div>
+                <h1 className="!m-0 !text-base font-bold text-[#1C1710] sm:!text-lg">
+                  AI Interior Redesign
+                </h1>
+                <p className="!m-0 text-[11px] text-[#6B5E48]">
+                  Upload a room photo and transform it with AI-powered interior design tools
+                </p>
+              </div>
+            </div>
+          </div>
+          <AiInteriorRedesignSection projectId={activeProjectId} ownerId={user?.id} />
+        </div>
+      )}
       {page === 'discover' && <><Discovery admin={user?.role === 'admin' && !user.demo} favorites={favorites} onSave={favorite} properties={allListings} onOpenStudio={openStudio} onOpen={l => { setActive(l); setModal('detail') }} onScheduleVisit={l => requestVisit(l)} onContactSeller={l => { setActive(l); setModal('detail') }} /><div className="section"><button className="button secondary" onClick={() => go('sales')}>Sales and bookings</button> <button className="button secondary" onClick={() => go('services')}>Property services</button></div></>}
       {page === 'services' && <PropertyServices key={user?.id ?? 'guest'} user={user} properties={allListings} />}
       {page === 'sales' && <SalesDesk key={user?.id ?? 'guest'} user={user} properties={allListings} />}
@@ -591,7 +616,7 @@ export default function StudioApp({ initialPage = 'home' }: { initialPage?: stri
       {page === 'dashboard' && (user?.role === 'professional' ? <ProfessionalDashboard /> : <SellerDashboardView />)}
       {page === 'admin' && <Admin user={user} tell={tell} refresh={refresh} />}
       {page === 'auth' && <section className="auth-page"><AuthPanel initialError={authUrlError} onDone={async (u, target) => { if (u) { setUser(u); if (u.demo) { try { sessionStorage.setItem(DEMO_IDENTITY_KEY, JSON.stringify(u)) } catch { } } } else await refresh(); const dest = target ? (target.startsWith('/') ? target : `/${target}`) : u?.role === 'admin' ? '/admin' : u?.role === 'professional' ? '/professional-dashboard' : u?.role === 'seller' ? '/dashboard' : '/'; window.location.assign(dest); }} tell={tell} onGoRegister={() => go('sell')} /></section>}
-    </main><footer><div className="brand"><BrandWordmark compact /></div><p>Thoughtful beginnings. Better possibilities.</p><span>Telangana, India · Preliminary feasibility only</span><button onClick={() => go('studio')}>Planning coverage & sources <ArrowUpRight size={14} /></button></footer>
+    </main><footer><div className="brand"><BrandWordmark compact /></div><p>Thoughtful beginnings. Better possibilities.</p><span>Preliminary feasibility only</span><button onClick={() => go('studio')}>Planning coverage & sources <ArrowUpRight size={14} /></button></footer>
     {modal && <div className="modal-backdrop" onClick={() => setModal(null)}><section className={`modal ${modal === 'detail' ? 'detail-modal' : ''}`} role="dialog" aria-modal="true" aria-label={modal === 'visit' ? 'Request site visit' : 'Property details'} onClick={e => e.stopPropagation()}><button className="close-modal" aria-label="Close dialog" onClick={() => setModal(null)}><X size={20} /></button>{modal === 'detail' && <><img className="detail-image" src={active.image} alt={`${active.name} architectural photo`} /><div className="detail-body"><span className="tag">{active.sample ? 'Fictional sample' : 'Listing'} · {active.status}</span><h2>{active.name}</h2><p className="muted"><MapPin size={15} /> {active.locality}, {active.district}, Telangana</p><div className="detail-stats"><strong>{money(active.price)}</strong><span>{active.area.toLocaleString()} sq ft</span><span>{active.facing} facing</span></div><p>{active.description}</p>{active.kind === 'plot' ? <p>{active.width} × {active.depth} ft · {active.roadWidthFt ? `${active.roadWidthFt} ft access road · ` : ''}seller-provided sample dimensions{active.id === listings[0].id ? ' · 40 ft road for Plot 24' : ''}</p> : active.kind === 'villa' ? <><p>{active.bedrooms} bedrooms · {active.construction}</p>{active.handover && <div className="notice">Seller’s Target Handover Date: {active.handover}. This is separate from the platform construction estimate.</div>}<p>Illustrative interior concept based on the listing's bedroom count. Actual room dimensions require a seller floor plan.</p><Interior key={active.id} design={{ ...concepts[0], bedrooms: active.bedrooms ?? 3 }} /></> : <p>{active.kind} · {active.locality}</p>}<div className="hero-actions">{active.kind === 'plot' && <button className="button primary" onClick={() => { setModal(null); openStudio(active) }}>Check What I Can Build <Box size={17} /></button>}<button className="button secondary" disabled={active.status !== 'Available'} onClick={() => requestVisit(active)}>Request a site visit <ArrowUpRight size={16} /></button></div><Enquiry user={user} property={active} tell={tell} signIn={() => openAuth()} /></div></>}{modal === 'visit' && <VisitForm listing={active} design={design} user={user!} onSubmit={async v => { if (!user?.demo) { fetch('/api/public/platform-sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'record_visit', payload: { propertyId: active.id, propertyName: active.name, propertyLocality: active.locality, scheduledDate: v.requested_date, notes: v.message } }) }).catch(() => {}); } if (user?.demo || !configured) { updateDemo({ ...demo, visits: [...demo.visits, { ...v, id: crypto.randomUUID(), status: 'requested', seller_reply: '' }] }); tell(user?.demo ? 'Demo request saved locally. Switch to the demo seller to respond.' : 'Visit request saved locally.') } else { const { error } = await browserDb().from('visits').insert(v); if (error) return tell(error.message); await refresh(); tell('Site visit request sent.') } setModal(null) }} />}</section></div>}
     {user?.demo && <div className="demo-switcher"><span>DEMO ROLE</span>{(['buyer', 'seller'] as const).map(role => <button key={role} className={user.role === role ? 'selected' : ''} onClick={() => { const nextUser: Identity = { id: `demo-${role}`, name: role === 'buyer' ? 'Vishnu' : 'Grove Seller', role, demo: true }; setUser(nextUser); try { sessionStorage.setItem(DEMO_IDENTITY_KEY, JSON.stringify(nextUser)) } catch { } go(role === 'seller' ? 'dashboard' : 'projects') }}>{role === 'buyer' ? 'Buyer' : 'Assigned seller'}</button>)}</div>}
     <div className="print-report"><h1>BuildScope Studio · Preliminary Feasibility</h1><p>{site.sample ? 'FICTIONAL SAMPLE — NOT A VERIFIED PARCEL' : 'NEEDS VERIFICATION'}</p><p>{site.address} · {site.survey}</p><p>{site.width} × {site.depth} {site.unit}; road {site.road} {site.unit}; frontage {site.frontage}; zone {site.zone}</p><p>Input origin: {site.sample ? 'demo fixture' : 'user-entered'}. User confirmation: {site.confirmed ? 'yes' : 'no'}.</p><p>{result.formula || result.missing.join('; ')}</p><PlotPlan result={result} design={design} frontage={site.frontage} /><p>{design.name}: {fit(result, design)}. {design.floors} storeys; {geometry(result, design).height.toFixed(1)} m assumed height.</p><p>Interior palette: {design.palette ?? 'Coastal'}. Living area: {design.openLiving === false ? 'compact' : 'open'}.</p><p>Rule version: {result.version}. {result.clause}</p><p>{RULE_URL}</p><p>Unresolved for real land: parcel, zoning, current jurisdiction, restrictions, amendment chain, parking and approvals. No approved architectural plans or structural design.</p><p>Schedule inputs: {JSON.stringify(scheduleInput)}</p></div>
@@ -738,14 +763,14 @@ function Marketplace({ kind, data, favorites, compareIds, onToggleCompare, onSav
 
   return (
     <section className="section page-section">
-      <div className="eyebrow">ROOTED IN TELANGANA · {kind === 'plot' ? 'BUY PLOTS' : 'BUY VILLAS'}</div>
+      <div className="eyebrow">{kind === 'plot' ? 'BUY PLOTS' : 'BUY VILLAS'}</div>
       <div className="section-heading">
         <div>
           <h1>{kind === 'plot' ? 'Your next chapter starts here.' : 'Find a place that feels like you.'}</h1>
           <p className="muted">
             {kind === 'plot'
-              ? 'Explore Telangana residential plots with road-width context, plot dimensions, and instant 3D buildability checks.'
-              : 'Explore ready and under-construction villas across Telangana with bedroom layouts, finish previews, and handover timelines.'}{' '}
+              ? 'Explore residential plots with road-width context, plot dimensions, and instant 3D buildability checks.'
+              : 'Explore ready and under-construction villas with bedroom layouts, finish previews, and handover timelines.'}{' '}
             All listings shown are labelled samples.
           </p>
         </div>
@@ -845,7 +870,7 @@ function Marketplace({ kind, data, favorites, compareIds, onToggleCompare, onSav
   );
 }
 function Development({ data, onOpen }: { data: Listing[]; onOpen: (l: Listing) => void }) { const [perspective, setPerspective] = useState(true); return <div className="development"><div className="section-heading"><h3>Sample development layout</h3><button className="button secondary" onClick={() => setPerspective(!perspective)}>{perspective ? '2D layout' : '3D perspective'}</button></div><p className="muted">Illustrative grouped samples, not an approved development plan. Select a plot to inspect its details.</p>{perspective ? <DevelopmentScene data={data} onOpen={onOpen} /> : <div className="development-stage"><div className={perspective ? 'development-board perspective' : 'development-board'}><span className="north">↑ N</span><div className="plot-tiles">{data.map((l, i) => <button key={l.id} onClick={() => onOpen(l)} className={`plot-tile ${l.status.toLowerCase()}`}><b>{l.name.split(' · ')[0]}</b><span>{l.area} sq ft</span><small>{l.status}</small></button>)}</div><div className="development-road">ACCESS ROAD</div><div className="development-green"><Leaf size={20} /> Illustrative landscaped open space</div></div></div>}<div className="development-list">{data.map(l => <button key={l.id} onClick={() => onOpen(l)}><b>{l.name}</b><span>{l.status}</span><ArrowUpRight size={16} /></button>)}</div></div> }
-function Studio({ interiorRooms, site, setSite, design, setDesign, config, setConfig, interiorSavedCost, liveRateOverrides, scheduleInput, result: r, onResetAll, onSave, onVisit, onExport, onSchedule, onOpenInteriorPage, tell }: { interiorRooms: Record<string, RoomInteriorConfig>; site: Site; setSite: (s: Site) => void; design: Design; setDesign: (d: Design) => void; config: StudioConfig; setConfig: (c: StudioConfig) => void; interiorSavedCost?: number; liveRateOverrides?: StudioLiveRateOverrides; scheduleInput: ScheduleInput; result: Feasibility; onResetAll: () => void; onSave: () => void; onVisit: () => void; onExport: () => void; onSchedule: (s: ScheduleInput) => void; onOpenInteriorPage: () => void; tell: (s: string) => void }) {
+function Studio({ interiorRooms, site, setSite, design, setDesign, config, setConfig, interiorSavedCost, liveRateOverrides, scheduleInput, result: r, onResetAll, onSave, onVisit, onExport, onSchedule, onOpenInteriorPage, onOpenAiInteriorPage, tell }: { interiorRooms: Record<string, RoomInteriorConfig>; site: Site; setSite: (s: Site) => void; design: Design; setDesign: (d: Design) => void; config: StudioConfig; setConfig: (c: StudioConfig) => void; interiorSavedCost?: number; liveRateOverrides?: StudioLiveRateOverrides; scheduleInput: ScheduleInput; result: Feasibility; onResetAll: () => void; onSave: () => void; onVisit: () => void; onExport: () => void; onSchedule: (s: ScheduleInput) => void; onOpenInteriorPage: () => void; onOpenAiInteriorPage: () => void; tell: (s: string) => void }) {
   const [view, setView] = useState<'3d' | '2d' | 'top'>('3d'), [tab, setTab] = useState('design'), [compare, setCompare] = useState(false), [question, setQuestion] = useState('Why is this front setback required?'), [answer, setAnswer] = useState(''), [busy, setBusy] = useState(false);
   const [walking, setWalking] = useState(false), [autoWalk, setAutoWalk] = useState(false), [walkPct, setWalkPct] = useState(0), [walkJumpTarget, setWalkJumpTarget] = useState<{ progress: number; token: number } | null>(null), [redesignAngleOffset, setRedesignAngleOffset] = useState(0);
   const [preset3d, setPreset3d] = useState<CameraViewPreset>('perspective'), [floorFilter, setFloorFilter] = useState<number | 'all'>('all'), [exploded, setExploded] = useState(false), [cutaway, setCutaway] = useState(false), [nightMode, setNightMode] = useState(false), [fullscreen3d, setFullscreen3d] = useState(false), [camResetToken, setCamResetToken] = useState(0), [active2dFloor, setActive2dFloor] = useState(0);
@@ -925,13 +950,20 @@ function Studio({ interiorRooms, site, setSite, design, setDesign, config, setCo
               ? '1st Floor Suite & Balcony'
               : 'Garden & Outdoor Overlook';
   const currentVariantLabel = REDESIGN_VARIANT_LABELS[(design.facadeVariant ?? 0) % REDESIGN_VARIANT_LABELS.length];
-  return <section className="studio-page"><div className="studio-heading"><div><h1>Building Studio<span className="tag">TELANGANA</span></h1><p>Configure site &amp; requirements, explore synchronized 2D/3D designs, estimate construction cost &amp; schedule.</p></div><div className="inline"><button className="button secondary" onClick={onExport}><Download size={16} /> Export report</button><button className="button primary" onClick={onSave}><Bookmark size={16} /> Save concept</button></div></div>
+  return <section className="studio-page"><div className="studio-heading"><div><h1>Building Studio</h1><p>Configure site &amp; requirements, explore synchronized 2D/3D designs, estimate construction cost &amp; schedule.</p></div><div className="inline"><button className="button secondary" onClick={onExport}><Download size={16} /> Export report</button><button className="button primary" onClick={onSave}><Bookmark size={16} /> Save concept</button></div></div>
   <div className="-mx-4 mb-6 sm:-mx-6 lg:-mx-8">
     <SecondaryNavBar
       ariaLabel="Building Studio Sections"
       tabs={[
         { id: 'design', label: 'Your Design' },
-        { id: 'interior', label: 'Interiors' },
+        {
+          id: 'interior',
+          label: 'Interior Design',
+          dropdownItems: [
+            { id: 'interior-studio', label: 'Interior Design Studio', icon: <Box size={14} /> },
+            { id: 'interior-ai', label: 'AI Interior Redesign', icon: <Wand2 size={14} /> },
+          ],
+        },
         { id: 'estimates', label: 'Construction Estimation' },
         { id: 'rules', label: 'Rules & Sources' },
         { id: 'timeline', label: 'Construction Timeline' },
@@ -939,8 +971,10 @@ function Studio({ interiorRooms, site, setSite, design, setDesign, config, setCo
       ]}
       activeId={tab}
       onSelect={(id) => {
-        if (id === 'interior') {
+        if (id === 'interior-studio' || id === 'interior') {
           onOpenInteriorPage();
+        } else if (id === 'interior-ai') {
+          onOpenAiInteriorPage();
         } else {
           setTab(id);
         }
@@ -1101,7 +1135,7 @@ function Sell({ user, demo, updateDemo, tell, signIn, onOpenDashboard }: { user:
     <div>
       <span className="eyebrow">GOOD CONNECTIONS START WITH TRUST</span>
       <h1>Help someone find<br />their next beginning.</h1>
-      <p className="lead">List a plot or villa in Telangana.<br />We verify your authority before enabling seller access.</p>
+      <p className="lead">List a plot or villa on RealHouz.<br />We verify your authority before enabling seller access.</p>
       <div className="sell-steps">
         {[['01', 'Register & upload documents', 'Submit your Aadhaar, PAN, Building Permit, and Encumbrance Statement.'], ['02', 'Admin verification', 'An administrator verifies your identity, location, and documents.'], ['03', 'Activate & list properties', 'Once approved, sign in to manage your property listings and enquiries.']].map(([n, t, p]) => <div key={n}><span>{n}</span><div><h3>{t}</h3><p>{p}</p></div></div>)}
       </div>

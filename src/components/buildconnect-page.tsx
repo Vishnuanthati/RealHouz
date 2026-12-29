@@ -15,6 +15,7 @@ import {
 import SecondaryNavBar from './secondary-nav-bar';
 import { useSiteShell } from './site-shell';
 import type { PublicProfessionalDTO } from '@/lib/professional-store';
+import { getDefaultLabourersBySubcategory } from '@/lib/labourers-catalog';
 
 type BuildConnectCategoryId =
   | 'builders'
@@ -228,7 +229,7 @@ export default function BuildConnectPage() {
       <div className="border-b border-[#E6DEC8] bg-white px-4 py-6 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-[1400px]">
           <span className="inline-flex items-center rounded-full bg-[#FBF7EC] px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#926C15]">
-            Verified Construction Network · Telangana
+            Verified Construction Network
           </span>
           <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1C1710] sm:text-3xl">
             BuildConnect
@@ -287,47 +288,63 @@ export default function BuildConnectPage() {
               <h2 className="mt-1 text-xl font-bold text-[#1C1710]">{selectedSubheading}</h2>
             </div>
             <span className="rounded-full bg-[#FBF7EC] px-3.5 py-1.5 text-xs font-semibold text-[#926C15]">
-              Hyderabad &amp; Telangana
+              Verified Regional Network
             </span>
           </div>
 
-          {/* Preserve existing Labourers & Skilled Workers listings */}
+          {/* Default real-time Labourers & Skilled Workers listings */}
           {activeCategory === 'labourers' ? (
             <div className="grid gap-4 sm:grid-cols-2">
-              {[1, 2, 3, 4].map((idx) => (
+              {getDefaultLabourersBySubcategory(selectedSubheading).map((worker) => (
                 <div
-                  key={idx}
+                  key={worker.id}
                   className="flex flex-col justify-between rounded-2xl border border-[#E6DEC8] bg-white p-5 shadow-sm transition hover:border-[#926C15]"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <h3 className="text-base font-bold text-[#1C1710]">
-                          {selectedSubheading} Partner #{idx}
+                          {worker.name}
                         </h3>
                         <p className="mt-0.5 flex items-center gap-1 text-xs text-[#6B5E48]">
-                          <MapPin size={13} /> Jubilee Hills / Gachibowli, Hyderabad
+                          <MapPin size={13} /> {worker.locality}, {worker.city}
                         </p>
                       </div>
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
                         <CheckCircle2 size={12} /> Verified
                       </span>
                     </div>
-                    <p className="mt-3 text-sm text-[#6B5E48]">
-                      Experienced {selectedSubheading.toLowerCase()} team available for residential &amp; commercial projects across Telangana.
+
+                    <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
+                      <span className="rounded-full bg-[#F5EFE0] px-2.5 py-0.5 font-semibold text-[#926C15]">
+                        {worker.teamSize}
+                      </span>
+                      <span className="rounded-full bg-[#FBF8F1] px-2.5 py-0.5 font-semibold text-[#4F4535]">
+                        {worker.yearsOfExperience} yrs exp
+                      </span>
+                      <span className="rounded-full bg-[#FBF8F1] px-2.5 py-0.5 font-semibold text-[#4F4535]">
+                        {worker.availabilityStatus}
+                      </span>
+                    </div>
+
+                    <p className="mt-2.5 text-sm text-[#6B5E48]">
+                      {worker.description}
+                    </p>
+                    <p className="mt-2 text-xs font-semibold text-[#1C1710]">
+                      Indicative Rate: <span className="text-[#926C15]">{worker.dailyRateInr}</span>
                     </p>
                   </div>
                   <div className="mt-4 flex items-center justify-between border-t border-[#F0EAE0] pt-3">
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#926C15]">
-                      <Star size={13} className="fill-[#DBB42C] text-[#DBB42C]" /> 4.{7 + (idx % 3)} (24+ projects)
+                      <Star size={13} className="fill-[#DBB42C] text-[#DBB42C]" /> {worker.rating.toFixed(1)} ({worker.completedProjects}+ projects)
                     </span>
                     <button
                       type="button"
                       onClick={() => {
                         setQuoteSuccess('');
                         setQuoteTarget({
-                          name: `${selectedSubheading} Partner #${idx}`,
-                          subcategory: selectedSubheading,
+                          name: worker.name,
+                          subcategory: worker.subcategory,
                           isLabourer: true,
                         });
                       }}

@@ -75,7 +75,6 @@ export default function ProfessionalRegistrationFlow({
   // Common Personal & Account Information
   const [registrationType, setRegistrationType] = useState<RegistrationType>('Individual');
   const [fullName, setFullName] = useState('');
-  const [username, setUsername] = useState('');
   const [phone, setPhone] = useState('');
   const [altPhone, setAltPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -164,7 +163,6 @@ export default function ProfessionalRegistrationFlow({
       if (Array.isArray(d.subcategories) && d.subcategories.length) setSubcategories(d.subcategories);
       if (d.registrationType) setRegistrationType(d.registrationType);
       if (d.fullName) setFullName(d.fullName);
-      if (d.username) setUsername(d.username);
       if (d.phone) setPhone(d.phone);
       if (d.altPhone) setAltPhone(d.altPhone);
       if (d.email) setEmail(d.email);
@@ -248,7 +246,6 @@ export default function ProfessionalRegistrationFlow({
           subcategories,
           registrationType,
           fullName,
-          username,
           phone,
           altPhone,
           email,
@@ -343,9 +340,6 @@ export default function ProfessionalRegistrationFlow({
     }
     if (currentStep === 2) {
       if (!fullName.trim()) return 'Enter your full name as mentioned on your identity document.';
-      if (!username.trim() || username.trim().length < 3) {
-        return 'Enter a valid username (at least 3 characters).';
-      }
       const digits = phone.replace(/\D/g, '');
       if (digits.length < 10 || digits.length > 15) {
         return 'Enter a valid phone number (10–15 digits).';
@@ -443,7 +437,6 @@ export default function ProfessionalRegistrationFlow({
         subcategories,
         registrationType,
         fullName: fullName.trim(),
-        username: username.trim(),
         phone: phone.trim(),
         altPhone: altPhone.trim(),
         email: email.trim().toLowerCase(),
@@ -815,7 +808,7 @@ export default function ProfessionalRegistrationFlow({
             </div>
           )}
 
-          {/* STEP 2: Personal & Account Information (includes Username) */}
+          {/* STEP 2: Personal & Account Information */}
           {step === 2 && (
             <div className="grid gap-3.5 sm:grid-cols-2">
               <label className="block text-xs font-semibold text-[#1C1710]">
@@ -827,19 +820,6 @@ export default function ProfessionalRegistrationFlow({
                   onChange={(e) => setFullName(e.target.value)}
                   className="mt-1.5 w-full rounded-xl border border-[#E6DEC8] bg-white px-3.5 py-2.5 text-sm font-normal text-[#1C1710]"
                   placeholder="e.g., Ramesh Kumar Reddy"
-                />
-              </label>
-
-              <label className="block text-xs font-semibold text-[#1C1710]">
-                Username <span className="text-[#DBB42C]">*</span>
-                <input
-                  type="text"
-                  required
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-[#E6DEC8] bg-white px-3.5 py-2.5 text-sm font-normal text-[#1C1710]"
-                  placeholder="Choose a unique username"
-                  maxLength={60}
                 />
               </label>
 
@@ -1864,9 +1844,9 @@ export default function ProfessionalRegistrationFlow({
                   </p>
                 </div>
                 <div>
-                  <span className="text-[#6B5E48]">Applicant &amp; Username</span>
+                  <span className="text-[#6B5E48]">Applicant</span>
                   <p className="font-bold text-[#1C1710]">
-                    {fullName} (@{username}) · {registrationType}
+                    {fullName} · {registrationType}
                   </p>
                 </div>
                 <div>

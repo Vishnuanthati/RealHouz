@@ -43,7 +43,6 @@ export default function SellerRegistrationCard({
   tell: (msg: string) => void;
 }) {
   const [name, setName] = useState('');
-  const [username, setUsername] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -76,7 +75,7 @@ export default function SellerRegistrationCard({
     setError('');
     setSubmittedMsg('');
 
-    if (!name.trim() || !username.trim() || !phone.trim() || !email.trim() || !password || !confirmPassword || !location.trim()) {
+    if (!name.trim() || !phone.trim() || !email.trim() || !password || !confirmPassword || !location.trim()) {
       setError('Please fill in all mandatory registration fields.');
       return;
     }
@@ -108,7 +107,6 @@ export default function SellerRegistrationCard({
     try {
       const formData = new FormData();
       formData.append('name', name.trim());
-      formData.append('username', username.trim());
       formData.append('phone', phone.trim());
       formData.append('email', email.trim());
       formData.append('password', password);
@@ -134,7 +132,6 @@ export default function SellerRegistrationCard({
       tell('Seller registration submitted for admin verification.');
 
       setName('');
-      setUsername('');
       setPhone('');
       setEmail('');
       setPassword('');
@@ -204,7 +201,7 @@ export default function SellerRegistrationCard({
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="mt-5 space-y-4" noValidate>
-          <div className="grid gap-3.5 sm:grid-cols-2">
+          <div>
             <label className="block text-xs font-semibold text-[#1C1710]">
               1. Name <span className="text-[#DBB42C]">*</span>
               <input
@@ -214,19 +211,6 @@ export default function SellerRegistrationCard({
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Enter full name as mentioned on the Aadhaar card"
                 maxLength={120}
-                className="mt-1.5 w-full rounded-xl border border-[#E6DEC8] bg-white px-3.5 py-2.5 text-sm font-normal text-[#1C1710] focus:border-[#926C15] focus:outline-none"
-              />
-            </label>
-
-            <label className="block text-xs font-semibold text-[#1C1710]">
-              Username <span className="text-[#DBB42C]">*</span>
-              <input
-                type="text"
-                required
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="Choose a unique username"
-                maxLength={60}
                 className="mt-1.5 w-full rounded-xl border border-[#E6DEC8] bg-white px-3.5 py-2.5 text-sm font-normal text-[#1C1710] focus:border-[#926C15] focus:outline-none"
               />
             </label>

@@ -13,6 +13,7 @@ const SECTIONS = [
   'estimation',
   'buildconnect',
   'interior',
+  'ai-interior',
   'compare',
   'projects',
   'create-project',

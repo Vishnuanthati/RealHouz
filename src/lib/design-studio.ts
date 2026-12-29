@@ -915,7 +915,7 @@ export function computeConstructionEstimate(
   return {
     tier,
     builtUpAreaSqFt: area,
-    priceSource: 'Indicative Telangana Regional Cost Benchmarks (user-editable unit rates)',
+    priceSource: 'Indicative Regional Cost Benchmarks (user-editable unit rates)',
     lastUpdated: '2026-12-01',
     assumptions: [
       `Built-up area: ${area.toLocaleString('en-IN')} sq ft across ${floors} floor(s); location multiplier ${locationFactor.toFixed(2)}×.`,

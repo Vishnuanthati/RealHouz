@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import {
+  ArrowLeft,
   Check,
   Columns2,
   Expand,
@@ -39,6 +40,7 @@ import {
   type SofaType,
   type WallTreatment,
 } from '@/lib/interior-catalog';
+import AiInteriorRedesignSection from './ai-interior-redesign-section';
 
 const RoomView = dynamic(() => import('../room-view'), {
   ssr: false,
@@ -131,6 +133,10 @@ export default function InteriorStudioModal({
   onSaveInterior,
   onReturnToDesign,
   onCloseCancel,
+  projectId,
+  ownerId,
+  showAiRedesign = true,
+  onBackToSelection,
 }: {
   open: boolean;
   mode?: 'page' | 'modal';
@@ -141,6 +147,10 @@ export default function InteriorStudioModal({
   onSaveInterior: (configs: Record<string, RoomInteriorConfig>, totalInteriorCostInr: number) => void;
   onReturnToDesign: (configs: Record<string, RoomInteriorConfig>, totalInteriorCostInr: number) => void;
   onCloseCancel: () => void;
+  projectId?: string | null;
+  ownerId?: string;
+  showAiRedesign?: boolean;
+  onBackToSelection?: () => void;
 }) {
   const buildInitialMap = (): Record<string, RoomInteriorConfig> => {
     const out: Record<string, RoomInteriorConfig> = { ...initialRoomConfigs };
@@ -343,6 +353,15 @@ export default function InteriorStudioModal({
         }`}
       >
         <div className="flex items-center gap-2.5">
+          {onBackToSelection && (
+            <button
+              type="button"
+              onClick={onBackToSelection}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E6DEC8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1C1710] hover:border-[#926C15] hover:text-[#926C15]"
+            >
+              <ArrowLeft size={13} /> Back to Interior Design
+            </button>
+          )}
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#926C15] text-white">
             <Sparkles size={17} />
           </span>
@@ -1550,6 +1569,11 @@ export default function InteriorStudioModal({
           </div>
         </div>
       </div>
+
+      {/* AI Interior Redesign Section */}
+      {showAiRedesign && (
+        <AiInteriorRedesignSection projectId={projectId} ownerId={ownerId} />
+      )}
     </section>
   );
 

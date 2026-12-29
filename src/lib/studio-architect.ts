@@ -995,7 +995,7 @@ export function calculateConstructionBudget(
     materials,
     labour,
     rateDisclosure:
-      'Indicative planning estimate computed using configurable Telangana benchmark material and labour rates; obtain a BOQ quote from a licensed contractor before execution.',
+      'Indicative planning estimate computed using configurable benchmark material and labour rates; obtain a BOQ quote from a licensed contractor before execution.',
   };
 }
 

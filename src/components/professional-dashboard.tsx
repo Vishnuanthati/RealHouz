@@ -69,10 +69,10 @@ export default function ProfessionalDashboard() {
       if (data.profile) {
         const p: AdminProfessionalDTO = data.profile;
         setProfile(p);
-        setServicesText(p.servicesProvided.join(', '));
-        setDescription(p.description);
-        setAvailabilityStatus(p.availabilityStatus);
-        setServiceLocations(p.serviceLocations);
+        setServicesText(Array.isArray(p.servicesProvided) ? p.servicesProvided.join(', ') : '');
+        setDescription(p.description ?? '');
+        setAvailabilityStatus(p.availabilityStatus ?? 'Available');
+        setServiceLocations(Array.isArray(p.serviceLocations) ? p.serviceLocations : []);
         setChargesPerSqFt(String(p.categoryDetails?.chargesPerSqFt || ''));
         setConsultationCharges(String(p.categoryDetails?.consultationCharges || ''));
         setProducts(p.products || []);
@@ -238,9 +238,9 @@ export default function ProfessionalDashboard() {
           </button>
         </div>
 
-        <div className="flex flex-col gap-6 lg:flex-row">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
           {/* Sidebar */}
-          <aside className="w-full shrink-0 rounded-2xl border border-[#E6DEC8] bg-white p-3 shadow-xs lg:w-72">
+          <aside className="h-fit w-full shrink-0 rounded-2xl border border-[#E6DEC8] bg-white p-3 shadow-xs lg:sticky lg:top-20 lg:w-72">
             <nav className="space-y-1">
               {navItems.map((item) => {
                 const Icon = item.icon;
@@ -277,7 +277,7 @@ export default function ProfessionalDashboard() {
                   <div className="rounded-xl border border-[#E6DEC8] bg-[#FBF8F1] p-4">
                     <span className="text-xs text-[#6B5E48]">Service Locations</span>
                     <div className="mt-1 text-2xl font-bold text-[#1C1710]">
-                      {profile.serviceLocations.length}
+                      {profile.serviceLocations?.length ?? 0}
                     </div>
                   </div>
                   <div className="rounded-xl border border-[#E6DEC8] bg-[#FBF8F1] p-4">
@@ -651,7 +651,7 @@ export default function ProfessionalDashboard() {
                 </h2>
                 <div className="rounded-xl border border-[#E6DEC8] bg-[#FBF8F1] p-4">
                   <p className="text-[#4F4535]">
-                    All category-specific capabilities, portfolio items ({profile.portfolioItems.length}), and active customer requests are synced with your BuildConnect profile.
+                    All category-specific capabilities, portfolio items ({profile.portfolioItems?.length ?? 0}), and active customer requests are synced with your BuildConnect profile.
                   </p>
                 </div>
               </div>

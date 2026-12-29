@@ -215,18 +215,18 @@ export default function AdminSignInView({
                     htmlFor="admin-identifier"
                     className="block text-xs font-semibold text-[#1C1710] mb-1.5"
                   >
-                    Email or Username
+                    Email Address
                   </label>
                   <input
                     id="admin-identifier"
                     name="identifier"
-                    type="text"
+                    type="email"
                     required
-                    autoComplete="username"
+                    autoComplete="email"
                     disabled={requiresTwoFactor || busy}
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="admin@realhouz.in or admin"
+                    placeholder="admin@realhouz.in"
                     className="w-full rounded-lg border border-[#E6DEC8] bg-[#FBF8F1] px-3.5 py-2.5 text-sm text-[#1C1710] placeholder:text-[#6B5E48]/60 focus:border-[#926C15] focus:bg-white focus:outline-none"
                   />
                 </div>

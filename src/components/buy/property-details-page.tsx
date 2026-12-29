@@ -26,6 +26,7 @@ import ContactOwnerModal from './contact-owner-modal';
 import NearbyPlacesButton from './nearby-places-button';
 import NearbyPlacesMap from './nearby-places-map';
 import NearbyPlacesSection from './nearby-places-section';
+import LocationAdvantagesContent from './location-advantages-card';
 import PropertyHighlights from './property-highlights';
 import PropertyMediaGallery from './property-media-gallery';
 import PropertySpecifications from './property-specifications';
@@ -416,30 +417,14 @@ export default function PropertyDetailsPage({ propertyId }: { propertyId: string
         </ExpandableCard>
 
         <ExpandableCard title="Location Advantages">
-          <div className="space-y-2 text-xs text-[#6B5E48]">
-            {property.roadConnectivity && (
-              <p className="!mb-0">
-                <strong className="text-[#1C1710]">Road Connectivity:</strong> {property.roadConnectivity}
-              </p>
-            )}
-            {property.nearbyFacilities && (
-              <p className="!mb-0">
-                <strong className="text-[#1C1710]">Neighbourhood:</strong> {property.nearbyFacilities}
-              </p>
-            )}
-            {property.nearby && (
-              <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                {Object.entries(property.nearby)
-                  .filter(([, v]) => Boolean(v))
-                  .map(([k, v]) => (
-                    <div key={k} className="rounded-lg bg-[#FAF7EF]/70 px-2.5 py-1.5">
-                      <span className="capitalize text-[#926C15]">{k}: </span>
-                      <strong className="text-[#1C1710]">{v}</strong>
-                    </div>
-                  ))}
-              </div>
-            )}
-          </div>
+          <LocationAdvantagesContent
+            locality={property.locality}
+            district={property.district}
+            coordinates={property.coordinates}
+            roadConnectivity={property.roadConnectivity}
+            nearbyFacilities={property.nearbyFacilities}
+            nearbyMeta={property.nearby}
+          />
         </ExpandableCard>
 
         <ExpandableCard title="Price Trends & EMI">

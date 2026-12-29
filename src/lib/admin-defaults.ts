@@ -996,11 +996,11 @@ export function getDefaultCmsSections(): WebsiteCmsSectionRecord[] {
       category: 'Homepage',
       status: 'Published',
       fields: {
-        eyebrow: 'TELANGANA REAL ESTATE & ARCHITECTURAL STUDIO',
+        eyebrow: 'REAL ESTATE & ARCHITECTURAL STUDIO',
         headingLine1: 'From finding land',
         headingHighlight: 'to building dreams.',
         description:
-          'Discover verified plots and villas across Telangana, test 2D/3D architectural buildability on real plot dimensions, and plan construction budgets and timelines with clarity.',
+          'Discover verified plots and villas, test 2D/3D architectural buildability on real plot dimensions, and plan construction budgets and timelines with clarity.',
         primaryCtaLabel: 'Explore Properties',
         secondaryCtaLabel: 'Open 3D Building Studio',
       },
@@ -1016,7 +1016,7 @@ export function getDefaultCmsSections(): WebsiteCmsSectionRecord[] {
       fields: {
         heading: 'One Unified Ecosystem from Plot Discovery to Handover',
         summary:
-          'RealHouz connects verified Telangana sellers, 2D/3D architectural feasibility planning, transparent material & labour estimation, and milestone-driven construction oversight.',
+          'RealHouz connects verified sellers, 2D/3D architectural feasibility planning, transparent material & labour estimation, and milestone-driven construction oversight.',
         preserve3dAssets: true,
       },
       versions: [],
@@ -1032,7 +1032,7 @@ export function getDefaultCmsSections(): WebsiteCmsSectionRecord[] {
         heading: "What's New in RealHouz",
         highlights: [
           'Synchronized 2D CAD Floor Plans & Interactive 3D Walkthroughs',
-          '58-Filter Telangana Smart Property Discovery & Side-by-Side Compare',
+          '58-Filter Smart Property Discovery & Side-by-Side Compare',
           'Document-Verified Seller Onboarding with Aadhaar, PAN, Permit & EC Review',
           '14-Stage Construction Cost, Material & Labour Estimation Engine',
         ],
@@ -1047,7 +1047,7 @@ export function getDefaultCmsSections(): WebsiteCmsSectionRecord[] {
       category: 'Homepage',
       status: 'Published',
       fields: {
-        featuredHeading: 'Featured Properties Across Telangana',
+        featuredHeading: 'Featured Properties',
         featuredSubtitle: 'Curated residential plots and luxury villas ready for Building Studio.',
         galleryImages: [
           '/images/properties/plot-corner.jpg',
@@ -1071,7 +1071,7 @@ export function getDefaultCmsSections(): WebsiteCmsSectionRecord[] {
           '01 · Discover & Compare Verified Plots or Villas',
           '02 · Design Your Home in 2D & 3D Building Studio',
           '03 · Estimate Materials, Labour & 14-Stage Schedule',
-          '04 · Connect with Verified Telangana Builders & Track Progress',
+          '04 · Connect with Verified Builders & Track Progress',
         ],
       },
       versions: [],
@@ -1109,7 +1109,7 @@ export function getDefaultCmsSections(): WebsiteCmsSectionRecord[] {
           {
             question: 'Are Building Studio cost and material numbers final contractor quotes?',
             answer:
-              'Building Studio provides transparent preliminary estimates based on Telangana material and labour rates. Always obtain structural engineering sign-off and a formal BOQ prior to construction.',
+              'Building Studio provides transparent preliminary estimates based on regional material and labour rates. Always obtain structural engineering sign-off and a formal BOQ prior to construction.',
           },
           {
             question: 'Can I distinguish sample demonstration listings from live seller listings?',
@@ -1132,7 +1132,7 @@ export function getDefaultCmsSections(): WebsiteCmsSectionRecord[] {
         supportEmail: 'support@realhouz.in',
         supportPhone: '+91 40 4850 9200',
         address: 'Financial District, Nanakramguda, Hyderabad, Telangana 500032',
-        footerDisclaimer: 'Telangana, India · Preliminary architectural & cost feasibility aid.',
+        footerDisclaimer: 'Preliminary architectural & cost feasibility aid.',
         socialLinks: {
           linkedin: 'https://linkedin.com/company/realhouz',
           instagram: 'https://instagram.com/realhouz.in',
