@@ -25,6 +25,7 @@ import {
   type SellerPropertyMediaItem,
 } from '@/lib/seller-ecosystem-store';
 import { findSellerByEmail } from '@/lib/seller-store';
+import { assignAgentToProperty } from '@/lib/agents/property-agent';
 
 export const dynamic = 'force-dynamic';
 
@@ -277,6 +278,15 @@ export async function POST(req: Request) {
       submittedBySeller: !isDraft,
     });
 
+    const assignedAgentId = payload.assignedAgentId ? String(payload.assignedAgentId).trim() : '';
+    if (assignedAgentId) {
+      const updatedWithAgent = readAdminCustomPropertiesFile().map((p) =>
+        p.id === created.id ? { ...p, assignedAgentId } : p,
+      );
+      writeAdminCustomPropertiesFile(updatedWithAgent);
+      await assignAgentToProperty(created.id, assignedAgentId).catch(() => {});
+    }
+
     // Save uploaded images & videos
     const media: SellerPropertyMediaItem[] = [];
     let orderIdx = 0;
@@ -499,6 +509,9 @@ export async function PATCH(req: Request) {
         ? { availabilityStatus: body.availabilityStatus }
         : {}),
       ...(body.amenities !== undefined ? { amenities: body.amenities } : {}),
+      ...(body.assignedAgentId !== undefined
+        ? { assignedAgentId: body.assignedAgentId ? String(body.assignedAgentId).trim() : undefined }
+        : {}),
       ...(body.publicationStatus !== undefined
         ? { publicationStatus: body.publicationStatus }
         : requiresReverify
@@ -509,6 +522,11 @@ export async function PATCH(req: Request) {
 
     all[idx] = updated;
     writeAdminCustomPropertiesFile(all);
+
+    if (body.assignedAgentId !== undefined) {
+      const nextAgent = body.assignedAgentId ? String(body.assignedAgentId).trim() : null;
+      await assignAgentToProperty(propertyId, nextAgent).catch(() => {});
+    }
 
     const prevExtras = getPropertyExtras(propertyId);
     upsertPropertyExtras(propertyId, auth.session.email, {

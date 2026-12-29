@@ -24,6 +24,7 @@ export type FeasibilityOption = 'Suitable' | 'Needs Review' | 'Unknown';
 
 export type DiscoverProperty = Omit<Listing, 'kind' | 'facing' | 'construction' | 'sample'> & {
   kind: PropertyKind;
+  listedAt?: string;
   sample: boolean;
   sampleLabel?: 'Sample Property' | 'Fictional Sample' | 'Verified Listing';
   purpose: 'Buy' | 'Rent';
@@ -96,6 +97,28 @@ export type DiscoverProperty = Omit<Listing, 'kind' | 'facing' | 'construction' 
   amenities: string[];
   aiMatchScore?: number;
   matchReasons?: string[];
+  subCategory?:
+    | 'Plots / Land'
+    | 'Villas'
+    | 'Apartments / Flats'
+    | 'Independent Houses'
+    | 'Farm Houses'
+    | 'Commercial Properties'
+    | 'New Projects'
+    | 'PG / Co-living Spaces'
+    | 'Office Spaces'
+    | 'Shops';
+  securityDeposit?: number;
+  availableFrom?: string;
+  preferredTenant?:
+    | 'Family'
+    | 'Bachelors'
+    | 'Family & Working Professionals'
+    | 'Company Lease'
+    | 'Any';
+  featured?: boolean;
+  isNewProject?: boolean;
+  assignedAgentId?: string;
   activeDiscount?: {
     id: string;
     title: string;

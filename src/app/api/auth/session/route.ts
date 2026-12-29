@@ -7,6 +7,11 @@ import {
 
 export async function GET() {
   const user = await getSessionUser();
+  if (user?.role === 'agent') {
+    const {db} = await import('@/lib/agents/db');
+    const active = await db().query("select 1 from realhouz_partners.applications where id=$1 and status='APPROVED' and approved_at=$2::timestamptz",[user.id,user.agentApproval]);
+    if (!active.rowCount) return NextResponse.json({user:null});
+  }
   return NextResponse.json({ user });
 }
 

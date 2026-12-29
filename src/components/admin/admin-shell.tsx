@@ -45,6 +45,7 @@ import { canAccessAdminSection } from '@/lib/admin-rbac';
 import type { AdminAccountDTO, AdminSectionId } from '@/lib/admin-types';
 import DashboardOverviewView from './views/dashboard-overview-view';
 import UsersSellersView from './views/users-sellers-view';
+import AgentManagement from '@/components/agents/management';
 import ProfessionalsView from './views/professionals-view';
 import DiscountsView from './views/discounts-view';
 import PropertiesDocumentsView from './views/properties-documents-view';
@@ -88,6 +89,7 @@ const SIDEBAR_GROUPS: NavGroup[] = [
         label: 'BuildConnect Professionals',
         icon: HardHat,
       },
+      { id: 'agents', label: 'Agent Management', icon: UserCheck },
       { id: 'documents', label: 'Document Verification', icon: FileCheck2 },
     ],
   },
@@ -794,6 +796,7 @@ export default function AdminShell({
                 />
               )}
 
+              {activeSection === 'agents' && <AgentManagement />}
               {activeSection === 'professionals' && (
                 <ProfessionalsView
                   admin={admin}

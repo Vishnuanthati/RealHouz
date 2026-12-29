@@ -17,7 +17,7 @@ import { browserDb, configured } from '@/lib/supabase-browser';
 export type Identity = {
   id: string;
   name: string;
-  role: 'buyer' | 'seller' | 'professional' | 'admin';
+  role: 'buyer' | 'seller' | 'professional' | 'admin' | 'agent';
   demo: boolean;
   email?: string;
   professionalCategory?: 'builders' | 'architects' | 'interiors' | 'materials';
@@ -79,6 +79,7 @@ export default function AuthPanel({
   initialError = '',
   initialNotice = '',
   initialRole = 'buyer',
+  initialAgent = false,
 }: {
   onDone: (u?: Identity, redirectTo?: string) => void;
   tell: (s: string) => void;
@@ -87,6 +88,7 @@ export default function AuthPanel({
   initialError?: string;
   initialNotice?: string;
   initialRole?: AuthRole;
+  initialAgent?: boolean;
 }) {
   const [role, setRole] = useState<AuthRole>(initialRole);
   const [mode, setMode] = useState<AuthMode>('signin');
@@ -300,7 +302,7 @@ export default function AuthPanel({
       const res = await fetch('/api/auth/signin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ role: role === 'admin' ? 'admin' : 'seller', email, password }),
+        body: JSON.stringify({ role: role === 'admin' ? 'admin' : data.get('accountType') || 'seller', email, password }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Sign in failed.');
@@ -697,6 +699,15 @@ export default function AuthPanel({
       ) : role !== 'buyer' ? (
         <>
           <form onSubmit={submitRoleSignIn} className="mt-5 space-y-3.5">
+            {role === 'seller' && (
+              <label>
+                Account type
+                <select name="accountType" defaultValue={initialAgent ? 'agent' : 'seller'}>
+                  <option value="seller">Seller / BuildConnect professional</option>
+                  <option value="agent">Agent/Broker</option>
+                </select>
+              </label>
+            )}
             {notice && (
               <div
                 role="status"

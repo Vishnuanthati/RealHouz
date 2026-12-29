@@ -38,7 +38,7 @@ test('home navbar RealHouz wordmark, fixed header positioning, inline Sign In ga
   });
   const homeLogoBox = await page.locator('header a[aria-label="RealHouz Home"]').first().boundingBox();
   const homeWordmarkBox = await page.locator('header .realhouz-slide-mask').first().boundingBox();
-  const homeBuyBox = await page.getByRole('link', { name: 'Buy', exact: true }).boundingBox();
+  const homeBuyBox = await page.getByRole('button', { name: 'Buy', exact: true }).boundingBox();
   const homeNavBox = await page.locator('header nav').boundingBox();
   await page.getByRole('button', { name: /Continue as demo buyer/ }).click();
   await expect(page).toHaveURL(/\/discover$/);
@@ -73,40 +73,23 @@ test('home navbar RealHouz wordmark, fixed header positioning, inline Sign In ga
   await expect(page.getByLabel('Property discovery filters')).toBeVisible();
   await expect(page.locator('.discover-page video')).toBeVisible();
 
-  // 6. Clicking Buy opens the Buy parent page with horizontal secondary tabs (Buy Plots | Buy Villas)
+  // 6. Clicking Buy opens the Buy mega-menu and navigates to Buy categories; Rent opens Rent mega-menu and navigates to Rent
   await page.getByRole('button', { name: 'Buy', exact: true }).click();
-  await expect(page).toHaveURL(/\/buy$/);
+  const buyMenu = page.getByRole('menu', { name: 'Buy properties mega menu' });
+  await expect(buyMenu).toBeVisible();
+  await buyMenu.getByRole('menuitem', { name: 'Buy Plots / Land' }).click();
+  await expect(page).toHaveURL(/\/buy\?category=plots$/);
+  await expect(page.getByRole('heading', { name: /Explore Properties for Sale/i })).toBeVisible();
 
-  const buyPlotsTab = page.getByRole('tab', { name: 'Buy Plots', exact: true });
-  const buyVillasTab = page.getByRole('tab', { name: 'Buy Villas', exact: true });
-  await expect(buyPlotsTab).toBeVisible();
-  await expect(buyVillasTab).toBeVisible();
-  await expect(buyPlotsTab).toHaveAttribute('aria-selected', 'true');
-
-  // Verify Buy Plots and Buy Villas appear horizontally side by side
-  const plotsTabBox = await buyPlotsTab.boundingBox();
-  const villasTabBox = await buyVillasTab.boundingBox();
-  expect(Math.abs((plotsTabBox?.y ?? 0) - (villasTabBox?.y ?? 0))).toBeLessThanOrEqual(4);
-  expect((villasTabBox?.x ?? 0)).toBeGreaterThan((plotsTabBox?.x ?? 0));
-
-  // Buy Plots content is shown by default / when clicked
-  await buyPlotsTab.click();
-  await expect(page.getByRole('heading', { name: /Your next chapter starts here/i })).toBeVisible();
-
-  // Clicking Buy Villas switches inside Buy page to Villas content
-  await buyVillasTab.click();
-  await expect(page).toHaveURL(/\/villas$/);
-  await expect(buyVillasTab).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('heading', { name: /Find a place that feels like you/i })).toBeVisible();
-
-  // Clicking Buy Plots switches back cleanly
-  await buyPlotsTab.click();
-  await expect(page).toHaveURL(/\/plots$/);
-  await expect(buyPlotsTab).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('heading', { name: /Your next chapter starts here/i })).toBeVisible();
+  await page.getByRole('button', { name: 'Rent', exact: true }).click();
+  const rentMenu = page.getByRole('menu', { name: 'Rent properties mega menu' });
+  await expect(rentMenu).toBeVisible();
+  await rentMenu.getByRole('menuitem', { name: 'Rent Apartments / Flats' }).click();
+  await expect(page).toHaveURL(/\/rent\?category=apartments$/);
+  await expect(page.getByRole('heading', { name: /Discover Homes & Workspaces for Rent/i })).toBeVisible();
 
   // 7. Switching to Sell a Property, Building Studio, and back to Home preserves the exact same logo node with smooth tab rendering
-  await page.getByRole('button', { name: 'Sell a Property', exact: true }).click();
+  await page.getByRole('button', { name: 'Join RealHouz', exact: true }).click();
   await expect(page).toHaveURL(/\/sell$/);
   await page.getByRole('button', { name: 'Building Studio', exact: true }).click();
   await expect(page).toHaveURL(/\/studio$/);

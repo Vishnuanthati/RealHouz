@@ -144,6 +144,17 @@ export default function SellerDashboard() {
 
   // Add Property state
   const [addKind, setAddKind] = useState<'select' | 'plot' | 'villa'>('select');
+  const [approvedAgents, setApprovedAgents] = useState<Array<{ id: string; name: string; city: string; agency: string; demo?: boolean }>>([]);
+  useEffect(() => {
+    fetch('/api/agents')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (Array.isArray(rows)) {
+          setApprovedAgents(rows.filter((a) => !a.demo));
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [propForm, setPropForm] = useState<Record<string, any>>({
     title: '',
     description: '',
@@ -160,6 +171,7 @@ export default function SellerDashboard() {
     landmark: '',
     ownershipType: 'Freehold',
     listedBy: 'Owner',
+    assignedAgentId: '',
     publishContactDetails: true,
     // Plot specs
     plotNumber: '',
@@ -204,6 +216,7 @@ export default function SellerDashboard() {
   const [editTitle, setEditTitle] = useState('');
   const [editDesc, setEditDesc] = useState('');
   const [editAvail, setEditAvail] = useState('Available');
+  const [editAgentId, setEditAgentId] = useState('');
 
   // Discount Creation state
   const [discForm, setDiscForm] = useState({
@@ -366,6 +379,7 @@ export default function SellerDashboard() {
           bathrooms: propForm.bathrooms ? Number(propForm.bathrooms) : undefined,
           amenities: propForm.amenities,
           approvalAuthority: propForm.approvalAuthority,
+          assignedAgentId: propForm.assignedAgentId || undefined,
           sellerName: sellerProfile?.name || user?.name,
           publishContactDetails: propForm.publishContactDetails,
           commonInfo: {
@@ -934,6 +948,21 @@ export default function SellerDashboard() {
                             ))}
                           </select>
                         </label>
+                        <label className="block text-xs font-semibold sm:col-span-3">
+                          Assigned RealHouz Partner Agent
+                          <select
+                            value={propForm.assignedAgentId || ''}
+                            onChange={(e) => setPropForm((p) => ({ ...p, assignedAgentId: e.target.value }))}
+                            className="mt-1 w-full rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-sm font-normal"
+                          >
+                            <option value="">Auto-assign verified local RealHouz agent</option>
+                            {approvedAgents.map((ag) => (
+                              <option key={ag.id} value={ag.id}>
+                                {ag.name} ({ag.agency || 'Verified Broker'} · {ag.city})
+                              </option>
+                            ))}
+                          </select>
+                        </label>
                       </div>
 
                       {/* Villa-Specific Fields */}
@@ -1277,6 +1306,7 @@ export default function SellerDashboard() {
                                 setEditPrice(String(p.price));
                                 setEditDesc(p.description);
                                 setEditAvail(p.availabilityStatus);
+                                setEditAgentId(p.assignedAgentId || '');
                               }}
                               className="inline-flex items-center gap-1 rounded-lg border border-[#E6DEC8] px-2.5 py-1 font-semibold"
                             >
@@ -2024,6 +2054,21 @@ export default function SellerDashboard() {
               </label>
             </div>
             <label className="block font-semibold">
+              Assigned RealHouz Partner Agent
+              <select
+                value={editAgentId}
+                onChange={(e) => setEditAgentId(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-sm font-normal"
+              >
+                <option value="">Auto-assign verified local RealHouz agent</option>
+                {approvedAgents.map((ag) => (
+                  <option key={ag.id} value={ag.id}>
+                    {ag.name} ({ag.agency || 'Verified Broker'} · {ag.city})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block font-semibold">
               Description
               <textarea
                 rows={3}
@@ -2044,6 +2089,7 @@ export default function SellerDashboard() {
                     price: Number(editPrice),
                     availabilityStatus: editAvail,
                     description: editDesc,
+                    assignedAgentId: editAgentId,
                   }),
                 });
                 setEditingProp(null);

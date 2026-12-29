@@ -11,9 +11,16 @@ import {
 } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ArrowUpRight, ChevronDown, Info, LogOut, Menu, X } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, Handshake, Info, LogOut, Menu, X } from 'lucide-react';
+import PartnerRegistration from '@/components/agents/registration';
 import BrandWordmark from '@/components/brand-wordmark';
 import AuthPanel, { type Identity } from '@/components/auth-panel';
+import {
+  BUY_CATEGORY_LINKS,
+  PropertyMegaMenuItem,
+  RENT_CATEGORY_LINKS,
+  usePopularMenuLocations,
+} from '@/components/nav/property-mega-menu';
 import { browserDb, configured } from '@/lib/supabase-browser';
 
 export const DEMO_IDENTITY_KEY = 'buildvista-demo-identity';
@@ -39,6 +46,7 @@ export interface OpenAuthOptions {
   promptNote?: string;
   initialError?: string;
   initialNotice?: string;
+  initialAgent?: boolean;
   initialRole?: 'buyer' | 'seller' | 'admin';
   onSuccess?: (user?: Identity, redirectTo?: string) => void;
 }
@@ -78,6 +86,13 @@ export function SiteShellProvider({ children }: { children: React.ReactNode }) {
   const isHome = pathname === '/';
 
   const [user, setUser] = useState<Identity | null>(null);
+  const [sessionChecked, setSessionChecked] = useState(false);
+  const agentsRoute = pathname === '/agents' || pathname.startsWith('/agents/');
+  useEffect(() => {
+    if (agentsRoute && sessionChecked && !user) {
+      router.replace('/?signin=1&agentsReturn=' + encodeURIComponent(pathname));
+    }
+  }, [agentsRoute, sessionChecked, user, pathname, router]);
   const [toast, setToast] = useState('');
   const [reducedMotion, setReducedMotion] = useState(false);
   const [authModal, setAuthModal] = useState<OpenAuthOptions | null>(null);
@@ -147,7 +162,7 @@ export function SiteShellProvider({ children }: { children: React.ReactNode }) {
 
     void fetch('/api/auth/session', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
+      .then(async (d) => {
         if (d?.user) {
           setUser({
             id: d.user.id,
@@ -158,9 +173,12 @@ export function SiteShellProvider({ children }: { children: React.ReactNode }) {
             professionalCategory: d.user.professionalCategory,
             professionalId: d.user.professionalId,
           });
+        } else if (configured) {
+          await refreshAuthUser();
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setSessionChecked(true));
 
     if (!configured) return;
 
@@ -267,6 +285,15 @@ export function SiteShellProvider({ children }: { children: React.ReactNode }) {
       const activeOpts = authModal;
       setAuthModal(null);
 
+      if (activeOpts?.targetHref === '/agents' || activeOpts?.targetHref?.startsWith('/agents/')) {
+        router.push(activeOpts.targetHref);
+        return;
+      }
+      if (resolvedUser?.role === 'agent' && redirectTo === '/agent-dashboard') {
+        router.push(redirectTo);
+        return;
+      }
+
       if (activeOpts?.onSuccess) {
         activeOpts.onSuccess(resolvedUser, redirectTo);
         return;
@@ -274,7 +301,9 @@ export function SiteShellProvider({ children }: { children: React.ReactNode }) {
 
       if (activeOpts?.targetHref) {
         const targetId = activeOpts.targetHref.replace(/^\//, '');
-        if (!isHome && studioNavigatorRef.current) {
+        const isNestedOrQuery =
+          activeOpts.targetHref.includes('?') || targetId.includes('/');
+        if (!isHome && !isNestedOrQuery && studioNavigatorRef.current) {
           studioNavigatorRef.current(targetId);
         } else {
           router.push(activeOpts.targetHref);
@@ -287,7 +316,7 @@ export function SiteShellProvider({ children }: { children: React.ReactNode }) {
         if (
           normalized === 'admin' ||
           normalized === 'dashboard' ||
-          normalized === 'professional-dashboard'
+          normalized === 'agent-dashboard' || normalized === 'professional-dashboard'
         ) {
           router.push(`/${normalized}`);
           return;
@@ -350,7 +379,7 @@ export function SiteShellProvider({ children }: { children: React.ReactNode }) {
   return (
     <SiteShellContext.Provider value={contextValue}>
       <SiteNavbar studioNavigatorRef={studioNavigatorRef} />
-      {children}
+      {agentsRoute && !user ? <p role="status" className="rh-page">Checking sign-in...</p> : children}
 
       {toast && (
         <div
@@ -396,6 +425,7 @@ export function SiteShellProvider({ children }: { children: React.ReactNode }) {
                 initialError={authModal.initialError}
                 initialNotice={authModal.initialNotice}
                 initialRole={authModal.initialRole}
+                initialAgent={authModal.initialAgent}
                 tell={tell}
                 onGoRegister={() => {
                   setAuthModal(null);
@@ -421,22 +451,41 @@ function SiteNavbar({
   studioNavigatorRef: React.MutableRefObject<((page: string) => void) | null>;
 }) {
   const pathname = usePathname() || '/';
+  const router = useRouter();
   const isHome = pathname === '/';
+  const { buyLocations, rentLocations } = usePopularMenuLocations();
 
   const {
     user,
     openAuth,
     signOut,
     studioPage,
+    setStudioPage,
     activeHomeSection,
     setActiveHomeSection,
     scrollHomeSection,
   } = useSiteShell();
 
+  const [partnerOpen, setPartnerOpen] = useState(false);
+  useEffect(() => {
+    if (isHome && new URLSearchParams(window.location.search).has('partner')) {
+      setPartnerOpen(true);
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, [isHome]);
+  function openPartnerForm() {
+    closeAllMenus();
+    setPartnerOpen(true);
+  }
+
   const [optimisticTab, setOptimisticTab] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [homeDropdownOpen, setHomeDropdownOpen] = useState(false);
+  const [buyMenuOpen, setBuyMenuOpen] = useState(false);
+  const [rentMenuOpen, setRentMenuOpen] = useState(false);
   const [mobileHomeOpen, setMobileHomeOpen] = useState(false);
+  const [mobileBuyOpen, setMobileBuyOpen] = useState(false);
+  const [mobileRentOpen, setMobileRentOpen] = useState(false);
 
   const homeCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const homeWrapperRef = useRef<HTMLDivElement>(null);
@@ -449,6 +498,8 @@ function SiteNavbar({
     setOptimisticTab(null);
     setMobileOpen(false);
     setHomeDropdownOpen(false);
+    setBuyMenuOpen(false);
+    setRentMenuOpen(false);
   }, [pathname, studioPage]);
 
   // Track visible Home sections when on Home route
@@ -514,6 +565,8 @@ function SiteNavbar({
       clearTimeout(homeCloseTimerRef.current);
       homeCloseTimerRef.current = null;
     }
+    setBuyMenuOpen(false);
+    setRentMenuOpen(false);
     setHomeDropdownOpen(true);
   }
 
@@ -525,6 +578,24 @@ function SiteNavbar({
   function closeAllMenus() {
     setMobileOpen(false);
     setHomeDropdownOpen(false);
+    setBuyMenuOpen(false);
+    setRentMenuOpen(false);
+  }
+
+  function handleMegaMenuNavigate(href: string, tabId: 'buy' | 'rent' | 'agents') {
+    closeAllMenus();
+    if (!user) {
+      openAuth({
+        targetHref: href,
+        promptNote: 'Sign in as a User, Seller, or Admin before continuing.',
+      });
+      return;
+    }
+    setOptimisticTab(tabId);
+    if (tabId === 'buy' || tabId === 'rent') {
+      setStudioPage(tabId);
+    }
+    router.push(href);
   }
 
   function goHomeSection(id: string) {
@@ -594,20 +665,27 @@ function SiteNavbar({
     }
   }
 
-  const currentTab = optimisticTab ?? (isHome ? 'home' : studioPage);
+  const agentsActive = pathname === '/agents' || pathname.startsWith('/agents/');
+  const currentTab = optimisticTab ?? (agentsActive ? 'agents' : isHome ? 'home' : studioPage);
   const isHomeTabActive = currentTab === 'home';
   const isDiscoverActive = currentTab === 'discover';
-  const isBuyActive = currentTab === 'buy' || currentTab === 'plots' || currentTab === 'villas';
+  const isBuyActive =
+    currentTab === 'buy' ||
+    currentTab === 'plots' ||
+    currentTab === 'villas' ||
+    pathname.startsWith('/buy/');
+  const isRentActive =
+    currentTab === 'rent' || pathname === '/rent' || pathname.startsWith('/rent/');
   const isProjectsActive = currentTab === 'projects' || currentTab === 'create-project';
 
   const workspaceTabId =
-    user?.role === 'admin' ? 'admin' : user?.role === 'seller' ? 'sell' : 'projects';
+    user?.role === 'admin' ? 'admin' : user?.role === 'agent' ? 'agent-dashboard' : user?.role === 'seller' ? 'sell' : 'projects';
   const workspaceHref = `/${workspaceTabId}`;
 
   return (
     <>
       <header className="fixed left-0 right-0 top-0 z-50 w-full border-b border-[#E6DEC8] bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex h-[76px] max-w-[1400px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 xl:grid xl:grid-cols-[1fr_auto_1fr]">
+        <div className="rh-site-bar mx-auto flex h-[76px] max-w-[1640px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           {/* Left: Persistent Logo + RealHouz Wordmark */}
           <div className="flex shrink-0 items-center justify-self-start">
             <Link
@@ -631,7 +709,7 @@ function SiteNavbar({
           {/* Center: Horizontal Navigation Links */}
           <nav
             aria-label="Primary navigation"
-            className="hidden h-full items-center justify-self-center gap-4 lg:flex lg:gap-5 xl:gap-7"
+            className="hidden h-full items-center justify-self-center gap-3 xl:flex 2xl:gap-4"
           >
             {/* Home Dropdown Wrapper */}
             <div
@@ -824,46 +902,40 @@ function SiteNavbar({
               </button>
             )}
 
-            {/* Buy (Parent Page with in-page horizontal secondary tabs) */}
-            {isHome ? (
-              <Link
-                href="/buy"
-                onClick={(e) => handleProtectedRouteClick(e, '/buy', 'buy')}
-                aria-current={isBuyActive ? 'page' : undefined}
-                className={`group relative flex h-full items-center whitespace-nowrap text-[14px] font-medium transition-colors ${
-                  isBuyActive ? 'text-[#926C15]' : 'text-[#6B5E48] hover:text-[#1C1710]'
-                }`}
-              >
-                <span>Buy</span>
-                <span
-                  aria-hidden="true"
-                  className={`absolute bottom-0 left-0 right-0 h-[3px] origin-left rounded-t-full transition-transform duration-200 ${
-                    isBuyActive
-                      ? 'scale-x-100 bg-[#926C15]'
-                      : 'scale-x-0 bg-[#926C15] group-hover:scale-x-100 group-hover:bg-[#DBB42C]'
-                  }`}
-                />
-              </Link>
-            ) : (
-              <button
-                type="button"
-                aria-current={isBuyActive ? 'page' : undefined}
-                onClick={() => handleStudioTabClick('buy')}
-                className={`group relative flex h-full items-center whitespace-nowrap text-[14px] font-medium transition-colors ${
-                  isBuyActive ? 'text-[#926C15]' : 'text-[#6B5E48] hover:text-[#1C1710]'
-                }`}
-              >
-                <span>Buy</span>
-                <span
-                  aria-hidden="true"
-                  className={`absolute bottom-0 left-0 right-0 h-[3px] origin-left rounded-t-full transition-transform duration-200 ${
-                    isBuyActive
-                      ? 'scale-x-100 bg-[#926C15]'
-                      : 'scale-x-0 bg-[#926C15] group-hover:scale-x-100 group-hover:bg-[#DBB42C]'
-                  }`}
-                />
-              </button>
-            )}
+            {/* Buy / Rent Combined Nav Group with Separate Mega-Menus */}
+            <div className="flex h-full items-center gap-1.5">
+              <PropertyMegaMenuItem
+                mode="Buy"
+                isActive={isBuyActive}
+                isOpen={buyMenuOpen}
+                onOpenChange={(open) => {
+                  setBuyMenuOpen(open);
+                  if (open) {
+                    setRentMenuOpen(false);
+                    setHomeDropdownOpen(false);
+                  }
+                }}
+                onNavigate={handleMegaMenuNavigate}
+                popularLocations={buyLocations}
+              />
+              <span aria-hidden="true" className="text-[14px] font-medium text-[#C5B89A]">
+                /
+              </span>
+              <PropertyMegaMenuItem
+                mode="Rent"
+                isActive={isRentActive}
+                isOpen={rentMenuOpen}
+                onOpenChange={(open) => {
+                  setRentMenuOpen(open);
+                  if (open) {
+                    setBuyMenuOpen(false);
+                    setHomeDropdownOpen(false);
+                  }
+                }}
+                onNavigate={handleMegaMenuNavigate}
+                popularLocations={rentLocations}
+              />
+            </div>
 
             {/* Sell a Property / Building Studio / Compare */}
             {POST_BUY_LINKS.map((item) => {
@@ -952,13 +1024,19 @@ function SiteNavbar({
                 />
               </button>
             )}
+            <Link href="/agents" className="rh-agents-nav" aria-current={agentsActive ? 'page' : undefined}
+                onClick={e => handleProtectedRouteClick(e, '/agents', 'agents')}> Agents</Link>
           </nav>
 
           {/* Right: Sign In / Active Account + Mobile Menu Toggle */}
-          <div className="flex shrink-0 items-center justify-end justify-self-end gap-2 sm:gap-2.5">
+          <div data-signed-in={Boolean(user)} className="rh-nav-actions flex shrink-0 items-center justify-end gap-2 sm:gap-2.5">
+            <button type="button" aria-label="Partner with RealHouz (Broker/Agent)"
+              title="Partner with RealHouz (Broker/Agent)" className="rh-partner-trigger" onClick={openPartnerForm}>
+              <Handshake size={16}/><span>Partner with RealHouz (Broker/Agent)</span>
+            </button>
             {user ? (
               <div className="flex items-center gap-2">
-                {isHome ? (
+                {isHome || user.role === 'agent' ? (
                   <Link
                     href={workspaceHref}
                     onClick={() => setOptimisticTab(workspaceTabId)}
@@ -968,7 +1046,7 @@ function SiteNavbar({
                     <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#926C15] text-[11px] font-bold text-white">
                       {user.name[0]?.toUpperCase() || 'M'}
                     </span>
-                    <span className="hidden sm:inline">{user.name}</span>
+                    <span className="rh-nav-name hidden max-w-[85px] truncate sm:inline">{user.name}</span>
                     {user.role !== 'buyer' && (
                       <span className="hidden rounded-full bg-white px-2 py-0.5 text-[10px] uppercase tracking-wider text-[#926C15] sm:inline">
                         {user.role}
@@ -985,7 +1063,7 @@ function SiteNavbar({
                     <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#926C15] text-[11px] font-bold text-white">
                       {user.name[0]?.toUpperCase() || 'M'}
                     </span>
-                    <span className="hidden sm:inline">{user.name}</span>
+                    <span className="rh-nav-name hidden max-w-[85px] truncate sm:inline">{user.name}</span>
                     {user.role !== 'buyer' && (
                       <span className="hidden rounded-full bg-white px-2 py-0.5 text-[10px] uppercase tracking-wider text-[#926C15] sm:inline">
                         {user.role}
@@ -1025,7 +1103,7 @@ function SiteNavbar({
             <button
               type="button"
               onClick={() => setMobileOpen((prev) => !prev)}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E6DEC8] text-[#1C1710] transition hover:bg-[#FFFFFF] sm:h-10 sm:w-10 lg:hidden"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E6DEC8] text-[#1C1710] transition hover:bg-[#FFFFFF] sm:h-10 sm:w-10 xl:hidden"
               aria-label="Toggle navigation menu"
               aria-expanded={mobileOpen}
             >
@@ -1036,8 +1114,11 @@ function SiteNavbar({
 
         {/* Mobile & Tablet Drawer */}
         {mobileOpen && (
-          <div className="border-t border-[#E6DEC8] bg-white px-4 py-4 shadow-lg lg:hidden">
+          <div className="border-t border-[#E6DEC8] bg-white px-4 py-4 shadow-lg xl:hidden">
             <div className="flex flex-col gap-1">
+              <button className="rh-menu-link" onClick={openPartnerForm}>Partner with RealHouz (Broker/Agent)</button>
+              <Link href="/agents" className="rh-menu-link" aria-current={agentsActive ? 'page' : undefined}
+                onClick={e => handleProtectedRouteClick(e, '/agents', 'agents')}> Real Estate Agents</Link>
               {isHome ? (
                 <>
                   <button
@@ -1095,13 +1176,75 @@ function SiteNavbar({
                     Discover
                   </Link>
 
-                  <Link
-                    href="/buy"
-                    onClick={(e) => handleProtectedRouteClick(e, '/buy', 'buy')}
-                    className="rounded-xl px-4 py-2.5 text-sm font-medium text-[#1C1710] transition hover:bg-[#FFFFFF] hover:text-[#926C15]"
-                  >
-                    Buy
-                  </Link>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setMobileBuyOpen((v) => !v)}
+                      className="flex w-full items-center justify-between rounded-xl px-4 py-2.5 text-sm font-medium text-[#1C1710] transition hover:bg-[#FFFFFF] hover:text-[#926C15]"
+                    >
+                      <span>Buy</span>
+                      <ChevronDown
+                        size={15}
+                        className={`transition-transform ${mobileBuyOpen ? 'rotate-180 text-[#926C15]' : ''}`}
+                      />
+                    </button>
+                    {mobileBuyOpen && (
+                      <div className="ml-4 mt-1 flex flex-col gap-0.5 border-l border-[#E6DEC8] pl-3">
+                        <button
+                          type="button"
+                          onClick={() => handleMegaMenuNavigate('/buy', 'buy')}
+                          className="rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-[#926C15]"
+                        >
+                          All Properties for Sale
+                        </button>
+                        {BUY_CATEGORY_LINKS.map((c) => (
+                          <button
+                            key={c.href}
+                            type="button"
+                            onClick={() => handleMegaMenuNavigate(c.href, 'buy')}
+                            className="rounded-lg px-3 py-1.5 text-left text-xs font-medium text-[#6B5E48] hover:text-[#1C1710]"
+                          >
+                            {c.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setMobileRentOpen((v) => !v)}
+                      className="flex w-full items-center justify-between rounded-xl px-4 py-2.5 text-sm font-medium text-[#1C1710] transition hover:bg-[#FFFFFF] hover:text-[#926C15]"
+                    >
+                      <span>Rent</span>
+                      <ChevronDown
+                        size={15}
+                        className={`transition-transform ${mobileRentOpen ? 'rotate-180 text-[#926C15]' : ''}`}
+                      />
+                    </button>
+                    {mobileRentOpen && (
+                      <div className="ml-4 mt-1 flex flex-col gap-0.5 border-l border-[#E6DEC8] pl-3">
+                        <button
+                          type="button"
+                          onClick={() => handleMegaMenuNavigate('/rent', 'rent')}
+                          className="rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-[#926C15]"
+                        >
+                          All Rental Properties
+                        </button>
+                        {RENT_CATEGORY_LINKS.map((c) => (
+                          <button
+                            key={c.href}
+                            type="button"
+                            onClick={() => handleMegaMenuNavigate(c.href, 'rent')}
+                            className="rounded-lg px-3 py-1.5 text-left text-xs font-medium text-[#6B5E48] hover:text-[#1C1710]"
+                          >
+                            {c.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
 
                   {POST_BUY_LINKS.map((item) => (
                     <Link
@@ -1145,17 +1288,83 @@ function SiteNavbar({
                   >
                     Discover
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleStudioTabClick('buy')}
-                    className={`rounded-xl px-4 py-2.5 text-left text-sm ${
-                      isBuyActive
-                        ? 'bg-[#FFFFFF] font-semibold text-[#926C15]'
-                        : 'font-medium text-[#1C1710] hover:bg-[#FFFFFF]'
-                    }`}
-                  >
-                    Buy
-                  </button>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setMobileBuyOpen((v) => !v)}
+                      className={`flex w-full items-center justify-between rounded-xl px-4 py-2.5 text-left text-sm ${
+                        isBuyActive
+                          ? 'bg-[#FFFFFF] font-semibold text-[#926C15]'
+                          : 'font-medium text-[#1C1710] hover:bg-[#FFFFFF]'
+                      }`}
+                    >
+                      <span>Buy</span>
+                      <ChevronDown
+                        size={15}
+                        className={`transition-transform ${mobileBuyOpen ? 'rotate-180 text-[#926C15]' : ''}`}
+                      />
+                    </button>
+                    {mobileBuyOpen && (
+                      <div className="ml-4 mt-1 flex flex-col gap-0.5 border-l border-[#E6DEC8] pl-3">
+                        <button
+                          type="button"
+                          onClick={() => handleMegaMenuNavigate('/buy', 'buy')}
+                          className="rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-[#926C15]"
+                        >
+                          All Properties for Sale
+                        </button>
+                        {BUY_CATEGORY_LINKS.map((c) => (
+                          <button
+                            key={c.href}
+                            type="button"
+                            onClick={() => handleMegaMenuNavigate(c.href, 'buy')}
+                            className="rounded-lg px-3 py-1.5 text-left text-xs font-medium text-[#6B5E48] hover:text-[#1C1710]"
+                          >
+                            {c.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setMobileRentOpen((v) => !v)}
+                      className={`flex w-full items-center justify-between rounded-xl px-4 py-2.5 text-left text-sm ${
+                        isRentActive
+                          ? 'bg-[#FFFFFF] font-semibold text-[#926C15]'
+                          : 'font-medium text-[#1C1710] hover:bg-[#FFFFFF]'
+                      }`}
+                    >
+                      <span>Rent</span>
+                      <ChevronDown
+                        size={15}
+                        className={`transition-transform ${mobileRentOpen ? 'rotate-180 text-[#926C15]' : ''}`}
+                      />
+                    </button>
+                    {mobileRentOpen && (
+                      <div className="ml-4 mt-1 flex flex-col gap-0.5 border-l border-[#E6DEC8] pl-3">
+                        <button
+                          type="button"
+                          onClick={() => handleMegaMenuNavigate('/rent', 'rent')}
+                          className="rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-[#926C15]"
+                        >
+                          All Rental Properties
+                        </button>
+                        {RENT_CATEGORY_LINKS.map((c) => (
+                          <button
+                            key={c.href}
+                            type="button"
+                            onClick={() => handleMegaMenuNavigate(c.href, 'rent')}
+                            className="rounded-lg px-3 py-1.5 text-left text-xs font-medium text-[#6B5E48] hover:text-[#1C1710]"
+                          >
+                            {c.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                   {POST_BUY_LINKS.map((item) => (
                     <button
                       key={item.id}
@@ -1187,6 +1396,7 @@ function SiteNavbar({
           </div>
         )}
       </header>
+      {partnerOpen && <PartnerRegistration onClose={()=>setPartnerOpen(false)}/>}
       <div className="h-[76px] w-full shrink-0" aria-hidden="true" />
     </>
   );

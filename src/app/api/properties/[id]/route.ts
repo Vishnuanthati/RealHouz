@@ -3,6 +3,8 @@ import { listAllAdminProperties } from '@/lib/admin-store';
 import { listings, type Listing } from '@/lib/data';
 import { coordsForLocality, normalizeBaseListing, type DiscoverInputLike } from '@/lib/discover-engine';
 import { ALL_DISCOVER_SAMPLES } from '@/lib/discover-samples';
+import { EXTENDED_BUY_RENT_LISTINGS, enrichBuyRentMetadata } from '@/lib/buy-rent-catalog';
+import { resolvePropertyAgent, type AssignedPropertyAgent } from '@/lib/agents/property-agent';
 import type { DiscoverProperty } from '@/lib/discover-types';
 import { findSellerByEmail } from '@/lib/seller-store';
 import {
@@ -38,6 +40,7 @@ export interface PropertyDetailsPayload {
   photos: PropertyMediaItem[];
   videos: PropertyMediaItem[];
   owner: PropertyOwnerContact;
+  agent: AssignedPropertyAgent | null;
   postedDate: string;
   fullAddress: string;
   pricePerSqYd: number;
@@ -236,16 +239,27 @@ export async function GET(
       sample: true,
     };
 
-    const prop = normalizeBaseListing({
-      ...(rawListing as unknown as DiscoverInputLike),
-      sample: false,
-      sampleLabel: 'Verified Listing',
-      reraRegistered: adminMatch.reraRegistered,
-      approvalAuthority: adminMatch.approvalAuthority as DiscoverProperty['approvalAuthority'],
-      sellerEmail: adminMatch.sellerEmail,
-      verifiedSeller: true,
-      verifiedSellerSource: 'admin-approved',
-    });
+    const prop = enrichBuyRentMetadata(
+      normalizeBaseListing({
+        ...(rawListing as unknown as DiscoverInputLike),
+        kind: adminMatch.kind,
+        purpose: adminMatch.purpose,
+        assignedAgentId: adminMatch.assignedAgentId,
+        subCategory: adminMatch.subCategory as DiscoverProperty['subCategory'],
+        furnishing: adminMatch.furnishing,
+        securityDeposit: adminMatch.securityDeposit,
+        availableFrom: adminMatch.availableFrom,
+        preferredTenant: adminMatch.preferredTenant as DiscoverProperty['preferredTenant'],
+        featured: adminMatch.featured,
+        sample: false,
+        sampleLabel: 'Verified Listing',
+        reraRegistered: adminMatch.reraRegistered,
+        approvalAuthority: adminMatch.approvalAuthority as DiscoverProperty['approvalAuthority'],
+        sellerEmail: adminMatch.sellerEmail,
+        verifiedSeller: true,
+        verifiedSellerSource: 'admin-approved',
+      }),
+    );
 
     const sellerRecord = adminMatch.sellerEmail
       ? findSellerByEmail(adminMatch.sellerEmail)
@@ -300,6 +314,7 @@ export async function GET(
     const sqYd = Math.max(1, Math.round(prop.area / 9));
     const pricePerSqYd = Math.round(prop.price / sqYd);
     const pricePerSqFt = Math.round(prop.price / Math.max(1, prop.builtUpArea || prop.area));
+    const agent = await resolvePropertyAgent(prop);
 
     return NextResponse.json({
       property: prop,
@@ -307,6 +322,7 @@ export async function GET(
       photos,
       videos,
       owner,
+      agent,
       postedDate: (adminMatch.updatedAt || '2026-11-18').slice(0, 10),
       fullAddress: `${adminMatch.name}, ${adminMatch.locality}, ${adminMatch.district}, Telangana`,
       pricePerSqYd,
@@ -321,10 +337,11 @@ export async function GET(
     } satisfies PropertyDetailsPayload);
   }
 
-  // 2. Check sample/seed fixtures (listings + ALL_DISCOVER_SAMPLES)
+  // 2. Check sample/seed fixtures (listings + ALL_DISCOVER_SAMPLES + EXTENDED_BUY_RENT_LISTINGS)
   const baseSample =
     listings.find((l) => l.id === id) ??
-    (ALL_DISCOVER_SAMPLES as unknown as Listing[]).find((s) => s.id === id);
+    (ALL_DISCOVER_SAMPLES as unknown as Listing[]).find((s) => s.id === id) ??
+    (EXTENDED_BUY_RENT_LISTINGS as unknown as Listing[]).find((s) => s.id === id);
 
   // 3. Fallback to Supabase properties table if configured and not in local fixtures
   let resolvedListing = baseSample;
@@ -336,6 +353,7 @@ export async function GET(
           .from('properties')
           .select('*')
           .eq('id', id)
+          .eq('publication', 'published')
           .maybeSingle();
         if (sbRow) {
           resolvedListing = {
@@ -362,7 +380,19 @@ export async function GET(
     return NextResponse.json({ error: 'Property not found.' }, { status: 404 });
   }
 
-  const prop = normalizeBaseListing(resolvedListing as unknown as DiscoverInputLike);
+  const prop = enrichBuyRentMetadata(
+    normalizeBaseListing(resolvedListing as unknown as DiscoverInputLike),
+  );
+  if (!prop.sample && prop.status === 'Available') {
+    const offer = getActiveDiscountForProperty(prop.id);
+    if (offer) {
+      prop.price = offer.finalDiscountedPrice;
+      prop.pricePerSqFt = Math.round(prop.price / Math.max(1, prop.builtUpArea || prop.area));
+      prop.activeDiscount = {id:offer.id,title:offer.discountTitle,discountType:offer.discountType,
+        originalPrice:offer.originalPrice,discountedPrice:offer.finalDiscountedPrice,
+        discountPercentage:offer.discountPercentage,totalSavings:offer.totalSavings,endDateTime:offer.endDateTime};
+    }
+  }
   if (!prop.coordinates) {
     prop.coordinates = coordsForLocality(prop.locality);
   }
@@ -386,13 +416,16 @@ export async function GET(
     isSample: true,
   };
 
+  const agent = await resolvePropertyAgent(prop);
+
   return NextResponse.json({
     property: prop,
     rawListing: resolvedListing,
     photos,
     videos,
     owner,
-    postedDate: '2026-11-18',
+    agent,
+    postedDate: prop.listedAt?.slice(0, 10) || '2026-11-18',
     fullAddress: `${prop.name}, ${prop.locality}, ${prop.district} District, Telangana`,
     pricePerSqYd,
     pricePerSqFt,

@@ -1,5 +1,6 @@
 'use client';
 
+import HeroPromotions from './hero-promotions';
 import { useEffect, useRef, useState } from 'react';
 
 const EDITORIAL_SERIF: React.CSSProperties = {
@@ -9,7 +10,6 @@ const EDITORIAL_SERIF: React.CSSProperties = {
 interface WalkthroughStage {
   id: string;
   step: string;
-  railLabel: string;
   eyebrow: string;
   title: string;
   dimensions: string;
@@ -28,7 +28,6 @@ const WALKTHROUGH_STAGES: WalkthroughStage[] = [
   {
     id: 'lake-tower',
     step: '01',
-    railLabel: 'RealHouz',
     eyebrow: 'REALHOUZ · LAKEFRONT RESIDENCES',
     title: 'RealHouz',
     dimensions: 'From Dream Spaces to Real Structures',
@@ -47,7 +46,6 @@ const WALKTHROUGH_STAGES: WalkthroughStage[] = [
   {
     id: 'floorplan',
     step: '02',
-    railLabel: 'Floor Plan',
     eyebrow: 'RESIDENCE 3A · 3D ARCHITECTURAL CUTAWAY',
     title: 'Residence 3A Cutaway',
     dimensions: '3 BHK · 1,850 SQ FT · Lake Facing',
@@ -66,7 +64,6 @@ const WALKTHROUGH_STAGES: WalkthroughStage[] = [
   {
     id: 'living-dining',
     step: '03',
-    railLabel: 'Living & Dining',
     eyebrow: 'OPEN LAKE-FACING PAVILION',
     title: 'Living & Dining',
     dimensions: "26' × 17' · 440 SQ FT",
@@ -85,7 +82,6 @@ const WALKTHROUGH_STAGES: WalkthroughStage[] = [
   {
     id: 'kitchen',
     step: '04',
-    railLabel: 'Kitchen',
     eyebrow: 'CULINARY ATELIER',
     title: 'Bespoke Teal Kitchen',
     dimensions: "15' × 13' · 175 SQ FT",
@@ -104,7 +100,6 @@ const WALKTHROUGH_STAGES: WalkthroughStage[] = [
   {
     id: 'guest-bedroom',
     step: '05',
-    railLabel: 'Guest Suite',
     eyebrow: 'EAST WING SANCTUARY',
     title: 'Guest Bedroom',
     dimensions: "16' × 14' · 235 SQ FT",
@@ -123,7 +118,6 @@ const WALKTHROUGH_STAGES: WalkthroughStage[] = [
   {
     id: 'master-suite',
     step: '06',
-    railLabel: 'Master Suite',
     eyebrow: 'PRIMARY LAKEFRONT SUITE',
     title: 'Master Bedroom',
     dimensions: "16' × 15' · 320 SQ FT",
@@ -142,7 +136,6 @@ const WALKTHROUGH_STAGES: WalkthroughStage[] = [
   {
     id: 'lake-balcony',
     step: '07',
-    railLabel: 'Lake & Deck',
     eyebrow: 'WATERFRONT TERRACE',
     title: 'Lakefront Balcony',
     dimensions: "46' × 5' · 180 SQ FT",
@@ -390,59 +383,8 @@ export default function HeroSection({
         </div>
 
         {/* ================================================================ */}
-        {/*  HIGH-CONTRAST WALKTHROUGH SECTION INDICATOR (NON-INTERACTIVE)   */}
-        {/* ================================================================ */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute right-5 top-1/2 z-20 hidden -translate-y-1/2 flex-col items-end gap-2.5 md:flex sm:right-8"
-        >
-          <div className="w-[188px] rounded-2xl border border-[#FFE169]/25 bg-[#16120B]/88 p-2 shadow-[0_20px_50px_rgba(10,8,3,0.52)] backdrop-blur-xl">
-            <div className="mb-1.5 px-2.5 pt-0.5 text-[9px] font-bold uppercase tracking-[0.22em] text-[#FAD643]">
-              Walkthrough
-            </div>
-            <div className="flex flex-col gap-1">
-              {WALKTHROUGH_STAGES.map((stage, idx) => {
-                const isCurrent = idx === activeIdx;
-                const isVisited = idx < activeIdx;
-                return (
-                  <div
-                    key={stage.id}
-                    className={`flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-1.5 font-sans transition-all duration-300 ${
-                      isCurrent
-                        ? 'border border-[#FFE169]/40 bg-gradient-to-r from-[#926C15] to-[#B6891E] text-white shadow-[0_4px_16px_rgba(219,180,44,0.35)]'
-                        : isVisited
-                          ? 'text-[#F3E2B3]'
-                          : 'text-white/82'
-                    }`}
-                  >
-                    <span
-                      className={`text-[11px] tracking-wide ${
-                        isCurrent ? 'font-bold text-white' : 'font-medium'
-                      }`}
-                    >
-                      {stage.railLabel}
-                    </span>
-                    <span
-                      className={`block shrink-0 rounded-full transition-all duration-300 ${
-                        isCurrent
-                          ? 'h-2 w-2 bg-[#FFE169] ring-2 ring-[#FAD643]/80'
-                          : isVisited
-                            ? 'h-1.5 w-1.5 bg-[#EDC531]'
-                            : 'h-1.5 w-1.5 bg-white/40'
-                      }`}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+        <HeroPromotions reducedMotion={reducedMotion} />
 
-          <div className="rounded-full border border-[#FFE169]/30 bg-[#16120B]/90 px-3.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#FFE169] shadow-lg backdrop-blur-md tabular-nums">
-            {Math.round(progress * 100)}% TOUR
-          </div>
-        </div>
-
-        {/* ================================================================ */}
         {/*  PASSIVE SCROLL CUE (FADES OUT AS USER STARTS WALKTHROUGH)       */}
         {/* ================================================================ */}
         {!reducedMotion && (

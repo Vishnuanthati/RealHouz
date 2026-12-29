@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 const SECTIONS = [
   'discover',
   'buy',
+  'rent',
   'sales',
   'services',
   'plots',

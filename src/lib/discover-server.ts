@@ -5,6 +5,7 @@ import {
   SAMPLE_DISCOVER_PLOTS,
   SAMPLE_DISCOVER_VILLAS,
 } from './discover-samples';
+import { EXTENDED_BUY_RENT_LISTINGS, enrichBuyRentMetadata } from './buy-rent-catalog';
 import {
   type DiscoverFilters,
   type DiscoverProperty,
@@ -152,7 +153,7 @@ function mapDbRowToProperty(
     sampleLabel: isSample ? 'Fictional Sample' : 'Verified Listing',
   };
 
-  return normalizeBaseListing(combined, approvedEmails);
+  return {...normalizeBaseListing(combined, approvedEmails),listedAt:row.created_at};
 }
 
 let cachedDbFetch: { timestamp: number; items: DiscoverProperty[] } | null = null;
@@ -268,6 +269,13 @@ export async function loadDiscoverCatalog(clientProductionListings: Listing[] = 
         encumbranceStatus: cp.encumbranceStatus,
         sellerId: cp.sellerId,
         sellerEmail: cp.sellerEmail,
+        assignedAgentId: cp.assignedAgentId,
+        subCategory: cp.subCategory as DiscoverProperty['subCategory'],
+        furnishing: cp.furnishing,
+        securityDeposit: cp.securityDeposit,
+        availableFrom: cp.availableFrom,
+        preferredTenant: cp.preferredTenant as DiscoverProperty['preferredTenant'],
+        featured: cp.featured,
         verifiedSeller: cp.verificationStatus === 'Verified',
         verifiedSellerSource: cp.sample ? 'sample-demo' : 'admin-approved',
         sample: cp.sample,
@@ -275,7 +283,7 @@ export async function loadDiscoverCatalog(clientProductionListings: Listing[] = 
       },
       approvedEmails
     );
-    byId.set(cp.id, mapped);
+    byId.set(cp.id, {...mapped,listedAt:cp.listingDate});
   }
 
   for (const item of dbItems.filter((x) => !x.sample)) {
@@ -307,6 +315,7 @@ export async function loadDiscoverCatalog(clientProductionListings: Listing[] = 
     ...SAMPLE_DISCOVER_PLOTS,
     ...SAMPLE_DISCOVER_VILLAS,
     ...DISCOVERY_EXTRA_URBAN_LISTINGS,
+    ...EXTENDED_BUY_RENT_LISTINGS,
   ]) {
     if (!byId.has(sample.id)) {
       byId.set(sample.id, normalizeBaseListing(sample, approvedEmails));
@@ -356,8 +365,9 @@ export async function loadDiscoverCatalog(clientProductionListings: Listing[] = 
     }
   }
 
-  // Apply active property discounts across all user-facing pages
-  const discountedItems = finalItems.map((item) => {
+  // Apply active property discounts and Buy/Rent metadata across all user-facing pages
+  const discountedItems = finalItems.map((rawItem) => {
+    const item = enrichBuyRentMetadata(rawItem);
     if (item.status !== 'Available') return item;
     const disc = getActiveDiscountForProperty(item.id);
     if (!disc) return item;

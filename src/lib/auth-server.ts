@@ -13,7 +13,8 @@ export interface SessionUser {
   id: string;
   name: string;
   email: string;
-  role: 'buyer' | 'seller' | 'professional' | 'admin';
+  role: 'buyer' | 'seller' | 'professional' | 'admin' | 'agent';
+  agentApproval?: string;
   professionalCategory?: 'builders' | 'architects' | 'interiors' | 'materials';
   professionalId?: string;
   adminRole?: string;
@@ -246,6 +247,7 @@ export function verifySessionToken(token: string | undefined): SessionUser | nul
       parsed.role !== 'buyer' &&
       parsed.role !== 'seller' &&
       parsed.role !== 'professional' &&
+      parsed.role !== 'agent' &&
       parsed.role !== 'admin'
     )
       return null;

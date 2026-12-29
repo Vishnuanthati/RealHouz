@@ -23,7 +23,7 @@ export default function AdminSignInView({
   blockedUserEmail,
 }: {
   initialReason?: string;
-  blockedUserRole?: 'buyer' | 'seller' | 'professional';
+  blockedUserRole?: 'buyer' | 'seller' | 'professional' | 'agent';
   blockedUserEmail?: string;
 }) {
   const router = useRouter();

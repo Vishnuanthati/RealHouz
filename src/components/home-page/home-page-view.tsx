@@ -81,7 +81,9 @@ export default function HomePageView() {
           ? 'Your password has been reset successfully. You can now sign in using your new password.'
           : undefined;
       if (noticeMessage) tell(noticeMessage);
-      openAuth({ initialRole: validRole, initialNotice: noticeMessage });
+      const destination = sp.get('agentsReturn') || '';
+      const targetHref = /^\/agents(?:\/[a-zA-Z0-9-]+)?$/.test(destination) ? destination : undefined;
+      openAuth({ targetHref, initialRole: roleParam === 'agent' ? 'seller' : validRole, initialAgent:roleParam === 'agent', initialNotice: noticeMessage });
     }
   }, [openAuth, router, tell]);
 

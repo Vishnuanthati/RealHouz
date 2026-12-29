@@ -22,6 +22,7 @@ export type AdminSectionId =
   | 'users'
   | 'sellers'
   | 'seller-approvals'
+  | 'agents'
   | 'professionals'
   | 'properties'
   | 'property-approvals'
@@ -275,6 +276,12 @@ export interface AdminPropertyRecord {
   sellerId?: string;
   sellerName: string;
   sellerEmail: string;
+  assignedAgentId?: string;
+  subCategory?: string;
+  furnishing?: 'Fully furnished' | 'Semi-furnished' | 'Unfurnished' | 'Not Applicable';
+  securityDeposit?: number;
+  availableFrom?: string;
+  preferredTenant?: string;
   locality: string;
   district: string;
   price: number;

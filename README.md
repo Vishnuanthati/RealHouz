@@ -124,6 +124,10 @@ Never expose `SUPABASE_SERVICE_ROLE_KEY`, OAuth secrets, model API keys, or SMTP
    supabase/migrations/005_design_studio_compare.sql
    supabase/migrations/006_discover_filters.sql
    supabase/migrations/007_studio_enhancements.sql
+   supabase/migrations/008_admin_management_system.sql
+   supabase/migrations/009_estimation_support_email_logs.sql
+   supabase/migrations/010_ai_interior_redesigns.sql
+   supabase/migrations/011_agent_partners.sql
    ```
 
 4. Optionally seed sample listings with `supabase/seed.sql`.
@@ -132,6 +136,16 @@ Never expose `SUPABASE_SERVICE_ROLE_KEY`, OAuth secrets, model API keys, or SMTP
 7. Use a disposable project before running live integration tests.
 
 The migration scripts configure tables, storage, and row-level security. Administrative operations must be performed by authorised server-side or SQL processes; client signup metadata must not grant admin access.
+
+## Real estate partners
+
+The homepage partner button opens the broker application. Verification administrators review applications in **Admin → Agent Management**. Approved partners sign in through **Others → Agent/Broker**. Buyers can search the public directory at `/agents`. Enquiries and appointment requests appear in the assigned partner’s dashboard.
+
+Configure the server-only `DATABASE_URL` with the PostgreSQL URI for the existing Supabase project. For an existing installation, run `node scripts/migrate-partners.mjs` once. The runner reads the local environment, verifies the Supabase TLS certificate and applies migration 011 in a transaction. The private schema contains the applications, certificate files, review history, customer requests and email delivery records. One fictional directory profile is seeded for demonstration.
+
+Set `NEXT_PUBLIC_SITE_URL` to the public site origin and `AUTH_SESSION_SECRET` to the deployment’s shared session secret. Decision emails use the existing SMTP or Resend settings. Administrators can retry a queued or failed message from the application details.
+
+The partner browser workflow in `tests/e2e/agent-partners.spec.ts` uses a migrated disposable PostgreSQL database on 127.0.0.1, a separate `REALHOUZ_DATA_DIR`, test administrator credentials, and a local SMTP capture port. Enable it with `REALHOUZ_PARTNER_E2E=1` and set the same test environment on the server and Playwright process. The carousel layout test also runs independently.
 
 ## Available scripts
 

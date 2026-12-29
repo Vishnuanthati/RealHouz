@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { applicantStatus } from '@/lib/agents/applications';
+import { endpoint, PartnerError } from '@/lib/agents/db';
 import { z } from 'zod';
 import {
   getSessionCookieOptions,
@@ -17,7 +19,7 @@ import {
 import { hydrateSignInFiles } from '@/lib/cloud-store';
 
 const signInSchema = z.object({
-  role: z.enum(['seller', 'admin']),
+  role: z.enum(['seller', 'admin', 'agent']),
   email: z
     .string()
     .transform((val) => val.trim().toLowerCase())
@@ -47,6 +49,17 @@ export async function POST(req: Request) {
 
     const { role, email, password } = parsed.data;
     const deadline = AbortSignal.timeout(SIGN_IN_TIMEOUT_MS);
+
+    if (role === 'agent') return endpoint(async () => {
+      const agent = await applicantStatus(email,password);
+      if (agent.status !== 'APPROVED') {
+        const message = agent.status === 'REJECTED' ? 'Application rejected. '+agent.reason+' Resubmit through the partner form with your registered email and password.'
+          : agent.status === 'SUSPENDED' ? 'Your agent account is suspended.' : 'Your application is pending administrator review.';
+        throw new PartnerError(403,message);
+      }
+      const user = {id:agent.id,name:agent.name,email:agent.email,role:'agent' as const};
+      return buildCookieResponse(req,{user,redirectTo:'/agent-dashboard'},signSessionToken({...user,agentApproval:agent.approval}));
+    });
 
     if (role === 'admin') {
       await hydrateSignInFiles(['admin-accounts.json'], deadline);

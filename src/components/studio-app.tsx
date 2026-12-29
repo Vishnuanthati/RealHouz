@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { ArrowUpRight, ArrowRight, MapPin, Layers, Box, Search, Check, SlidersHorizontal, Compass, Grid2X2, Clock3, Download, Bookmark, RotateCw, Info, X, Plus, ShieldCheck, Send, MessageCircle, Leaf, House, Map, Upload, Sun, Moon, Expand, Sparkles, Footprints, Play, Pause, Wand2, ArrowLeft } from 'lucide-react';
 import { Site, Design, sampleSite, concepts, calculate, geometry, fit, Feasibility, RULE_URL, RULE_VERSION, ZONE_URL, ScheduleInput, defaultSchedule, siteSchema, designSchema } from '@/lib/engine';
 import { Listing, listings, money } from '@/lib/data';
@@ -36,6 +36,7 @@ import type { GeneratedBuildingPlan, ProjectDesignBrief } from '@/lib/design-stu
 import { calculateConstructionBudget, calculateConstructionTimeline11, createDefaultRooms, createInitialStudioConfig, generateFilterAwareRedesign, generateSynchronizedFloorPlan, REDESIGN_VARIANT_LABELS, type StudioConfig, type StudioLiveRateOverrides } from '@/lib/studio-architect';
 import { type RoomInteriorConfig } from '@/lib/interior-catalog';
 import BuySearchBar from './buy/buy-search-bar';
+import BuyRentMarketplace from './buy/buy-rent-marketplace';
 import { filterAndRankBuyListings } from '@/lib/buy-search';
 import SecondaryNavBar from './secondary-nav-bar';
 import EstimationPage from './estimation-page';
@@ -128,6 +129,7 @@ async function upsertSupabaseProject(
 }
 export default function StudioApp({ initialPage = 'home' }: { initialPage?: string }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { user, setUser, tell, openAuth, setStudioPage, registerStudioNavigator } = useSiteShell();
   const [showcase, setShowcase] = useState(0);
   const [page, setPage] = useState(initialPage), [demo, setDemo] = useState<DemoData>(emptyDemo), [authUrlError, setAuthUrlError] = useState(''), [modal, setModal] = useState<'visit' | 'detail' | null>(null), [active, setActive] = useState<Listing>(listings[0]), [site, setSite] = useState<Site>(sampleSite), [design, setDesign] = useState<Design>(concepts[0]), [studioConfig, setStudioConfig] = useState<StudioConfig>(() => createInitialStudioConfig(sampleSite, concepts[0])), [interiorRooms, setInteriorRooms] = useState<Record<string, RoomInteriorConfig>>({}), [interiorSavedCost, setInteriorSavedCost] = useState<number | undefined>(undefined), [liveRateOverrides, setLiveRateOverrides] = useState<StudioLiveRateOverrides | undefined>(undefined), [activeProjectId, setActiveProjectId] = useState<string | null>(null), [activeProjectName, setActiveProjectName] = useState<string | null>(null), [projectsLoading, setProjectsLoading] = useState(false), [compareSelection, setCompareSelection] = useState<{ plotIds: string[]; villaIds: string[] }>({ plotIds: [], villaIds: [] }), [scheduleInput, setScheduleInput] = useState<ScheduleInput>(defaultSchedule), [allListings, setAllListings] = useState<Listing[]>(initialListings), [liveProjects, setLiveProjects] = useState<Project[]>([]), [liveVisits, setLiveVisits] = useState<Visit[]>([]), [liveFavorites, setLiveFavorites] = useState<string[]>([]);
@@ -154,6 +156,12 @@ export default function StudioApp({ initialPage = 'home' }: { initialPage?: stri
     setPage(initialPage);
     setStudioPage(initialPage);
   }, [initialPage, setStudioPage]);
+  useEffect(() => {
+    if (!pathname) return;
+    const seg = pathname === '/' ? 'home' : pathname.split('/')[1] || 'home';
+    setPage(seg);
+    setStudioPage(seg);
+  }, [pathname, setStudioPage]);
   useEffect(() => { const fn = () => { const next = location.pathname.split('/')[1] || 'home'; setPage(next); setStudioPage(next); }; window.addEventListener('popstate', fn); const sp = new URLSearchParams(window.location.search); const errParam = sp.get('auth_error') || sp.get('error_description'); if (errParam) setAuthUrlError(errParam); try { const stored = localStorage.getItem('buildscope-demo-v1'); if (stored) setDemo({ ...emptyDemo, ...JSON.parse(stored) }) } catch { } try { const cmp = localStorage.getItem(COMPARE_STORAGE_KEY); if (cmp) { const p = JSON.parse(cmp); setCompareSelection({ plotIds: Array.isArray(p.plotIds) ? p.plotIds : [], villaIds: Array.isArray(p.villaIds) ? p.villaIds : [] }) } } catch { } return () => window.removeEventListener('popstate', fn) }, [setStudioPage, user, openAuth]);
   function updateDemo(next: DemoData) { setDemo(next); localStorage.setItem('buildscope-demo-v1', JSON.stringify(next)) }
   async function refresh() {
@@ -495,29 +503,22 @@ export default function StudioApp({ initialPage = 'home' }: { initialPage?: stri
       </>}
       {(page === 'buy' || page === 'plots' || page === 'villas') && (
         <section className="w-full">
-          <SecondaryNavBar
-            ariaLabel="Buy property categories"
-            variant="spotlight-up"
-            activeId={activeBuyTab}
-            onSelect={(id) => go(id)}
-            tabs={[
-              { id: 'plots', label: 'Buy Plots' },
-              { id: 'villas', label: 'Buy Villas' },
-            ]}
+          <BuyRentMarketplace
+            mode="Buy"
+            defaultCategory={page === 'plots' ? 'plots' : page === 'villas' ? 'villas' : 'all'}
+            favorites={favorites}
+            onSave={favorite}
+            onStudio={openStudio}
           />
-          <div key={activeBuyTab} className="studio-tab-content-enter">
-            <Marketplace
-              key={activeBuyTab}
-              kind={activeBuyTab === 'villas' ? 'villa' : 'plot'}
-              data={allListings}
-              favorites={favorites}
-              compareIds={activeBuyTab === 'villas' ? compareSelection.villaIds : compareSelection.plotIds}
-              onToggleCompare={toggleCompareItem}
-              onSave={favorite}
-              onOpen={(l) => { router.push(/buy/ + encodeURIComponent(l.id)); }}
-              onStudio={openStudio}
-            />
-          </div>
+        </section>
+      )}
+      {page === 'rent' && (
+        <section className="w-full">
+          <BuyRentMarketplace
+            mode="Rent"
+            favorites={favorites}
+            onSave={favorite}
+          />
         </section>
       )}
       {page === 'studio' && <Studio interiorRooms={interiorRooms} site={site} setSite={setSite} design={design} setDesign={setDesign} config={studioConfig} setConfig={setStudioConfig} scheduleInput={scheduleInput} interiorSavedCost={interiorSavedCost} liveRateOverrides={liveRateOverrides} result={result} onResetAll={() => { setInteriorSavedCost(undefined); setInteriorRooms({}); setActiveProjectId(null); setActiveProjectName(null); }} onSave={saveProject} onVisit={() => requestVisit(active)} onExport={exportReport} onSchedule={setScheduleInput} onOpenInteriorPage={() => go('interior')} onOpenAiInteriorPage={() => go('ai-interior')} tell={tell} />}
