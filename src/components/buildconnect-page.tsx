@@ -12,6 +12,8 @@ import {
   Loader2,
   Briefcase,
 } from 'lucide-react';
+import { categories } from '@/lib/materials/catalog';
+import { Marketplace } from './materials/marketplace';
 import SecondaryNavBar from './secondary-nav-bar';
 import { useSiteShell } from './site-shell';
 import type { PublicProfessionalDTO } from '@/lib/professional-store';
@@ -98,19 +100,7 @@ const CATEGORIES: CategoryConfig[] = [
     id: 'materials',
     label: 'Material suppliers & vendors',
     icon: <span className="text-base leading-none drop-shadow-sm" aria-hidden="true">🧱</span>,
-    subheadings: [
-      'Cement suppliers',
-      'Steel suppliers',
-      'Sand suppliers',
-      'Brick suppliers',
-      'Tile suppliers',
-      'Granite & marble vendors',
-      'Paint dealers',
-      'Electrical vendors',
-      'Plumbing suppliers',
-      'Door & window vendors',
-      'Hardware suppliers',
-    ],
+    subheadings: categories.map(c => c[0] + c.slice(1).toLowerCase()),
   },
 ];
 
@@ -121,6 +111,13 @@ export default function BuildConnectPage() {
   const [selectedSubheading, setSelectedSubheading] = useState<string>(
     CATEGORIES[0].subheadings[0]
   );
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tab') === 'materials') {
+      setActiveCategory('materials');
+      setSelectedSubheading(CATEGORIES[4].subheadings[0]);
+    }
+  }, []);
 
   const [professionals, setProfessionals] = useState<PublicProfessionalDTO[]>([]);
   const [loadingPros, setLoadingPros] = useState(false);
@@ -149,7 +146,7 @@ export default function BuildConnectPage() {
   }, [user, customerName, customerEmail]);
 
   useEffect(() => {
-    if (activeCategory === 'labourers') {
+    if (activeCategory === 'labourers' || activeCategory === 'materials') {
       setProfessionals([]);
       return;
     }
@@ -250,7 +247,7 @@ export default function BuildConnectPage() {
 
       <div className="mx-auto flex max-w-[1400px] flex-col gap-6 px-4 py-6 sm:px-6 lg:flex-row lg:px-8">
         {/* Left Sidebar with white background */}
-        <aside className="w-full shrink-0 overflow-hidden rounded-2xl border border-[#E6DEC8] bg-white text-[#1C1710] shadow-sm lg:w-72">
+        <aside className="w-full shrink-0 self-start overflow-hidden rounded-2xl border border-[#E6DEC8] bg-white text-[#1C1710] shadow-sm lg:w-72">
           <div className="border-b border-[#E6DEC8] bg-[#FAF7F0] px-5 py-4">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#926C15]">
               {currentCategory.label}
@@ -279,7 +276,7 @@ export default function BuildConnectPage() {
         </aside>
 
         {/* Main Directory Content */}
-        <div className="flex-1 space-y-5">
+        <div className="min-w-0 flex-1 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6DEC8] bg-white p-5 shadow-sm">
             <div>
               <span className="text-xs font-semibold uppercase tracking-wider text-[#926C15]">
@@ -293,7 +290,7 @@ export default function BuildConnectPage() {
           </div>
 
           {/* Default real-time Labourers & Skilled Workers listings */}
-          {activeCategory === 'labourers' ? (
+          {activeCategory === 'materials' ? <Marketplace category={selectedSubheading} /> : activeCategory === 'labourers' ? (
             <div className="grid gap-4 sm:grid-cols-2">
               {getDefaultLabourersBySubcategory(selectedSubheading).map((worker) => (
                 <div

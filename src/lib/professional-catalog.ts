@@ -112,6 +112,10 @@ export const PROFESSIONAL_CATEGORIES: readonly ProfessionalCategoryDef[] = [
       'Plumbing Suppliers',
       'Door & Window Vendors',
       'Hardware Suppliers',
+      'Roofing Material Suppliers',
+      'Waterproofing Material Suppliers',
+      'Construction Equipment Suppliers',
+      'Other Material Suppliers',
     ],
   },
 ] as const;
@@ -378,6 +382,7 @@ export function getDocumentRequirements(
   // materials
   return [
     ...common,
+    ...['shopExterior','shopInterior'].map((key,i)=>({key,label:i?'Shop interior photograph':'Shop exterior photograph',description:'Public storefront photo (JPG or PNG).',required:false})), 
     {
       key: 'businessRegistrationCert',
       label: 'Business Registration Certificate',
@@ -387,8 +392,8 @@ export function getDocumentRequirements(
     {
       key: 'gstCertificate',
       label: 'GST Registration Certificate',
-      description: isCompany ? 'Required for registered material suppliers.' : 'Upload if GST registered.',
-      required: isCompany,
+      description: 'Upload if the shop is GST registered.',
+      required: false,
     },
     {
       key: 'tradeLicence',

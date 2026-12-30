@@ -104,6 +104,7 @@ export async function POST(req: Request) {
       );
     }
 
+    if(data.category==='materials' && [data.primarySubcategory,...data.subcategories].some(c=>!getCategoryDef('materials').subcategories.includes(c))) return NextResponse.json({error:'Select a listed supplier category.'},{status:400});
     if (data.password !== data.confirmPassword) {
       return NextResponse.json(
         { error: 'Password and Re-enter password do not match.' },
@@ -119,7 +120,7 @@ export async function POST(req: Request) {
       );
     }
 
-    if (data.registrationType === 'Company' && !data.companyName.trim()) {
+    if ((data.registrationType === 'Company' || data.category === 'materials') && !data.companyName.trim()) {
       return NextResponse.json(
         { error: 'Enter your company or business name for Company registration.' },
         { status: 400 }
@@ -147,6 +148,14 @@ export async function POST(req: Request) {
             { error: `${reqDoc.label} must be a PDF, JPG, JPEG, or PNG file.` },
             { status: 400 }
           );
+        }
+        if(data.category==='materials') {
+          const header=Buffer.from(await entry.slice(0,8).arrayBuffer());
+          const png=header.toString('hex')==='89504e470d0a1a0a',jpeg=header.subarray(0,3).toString('hex')==='ffd8ff';
+          const pdf=header.subarray(0,5).toString()==='%PDF-';
+          const photo=['shopExterior','shopInterior','profilePhoto'].includes(reqDoc.key);
+          const matches=(png && entry.type==='image/png')||(jpeg && ['image/jpeg','image/jpg'].includes(entry.type))||(!photo && pdf && entry.type==='application/pdf');
+          if(!matches)return NextResponse.json({error:'Choose a valid '+(photo?'JPG or PNG photograph':'PDF, JPG or PNG document')+' for '+reqDoc.label+'.'},{status:400});
         }
         uploadedFiles.push({ key: reqDoc.key, label: reqDoc.label, file: entry });
       } else if (reqDoc.required) {

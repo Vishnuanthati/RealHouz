@@ -20,6 +20,7 @@ import {
   User,
 } from 'lucide-react';
 import { useSiteShell } from './site-shell';
+import { ShopDashboard } from './materials/dashboard';
 import ProfessionalSupportCenter from './professional-support-center';
 import {
   getCategoryDef,
@@ -121,6 +122,7 @@ export default function ProfessionalDashboard() {
     );
   }
 
+  if (profile.category === 'materials') return <ShopDashboard profile={profile} notifications={notifications} signOut={signOut} />;
   const catDef = getCategoryDef(profile.category);
   const unreadCount = notifications.filter((n) => !n.read).length;
 

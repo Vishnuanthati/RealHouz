@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import './partners.css';
+import '@/components/materials/market.css';
 
 export const metadata: Metadata = {
   title: 'RealHouz',

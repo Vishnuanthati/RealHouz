@@ -1,4 +1,5 @@
 'use client';
+import { MarketplaceAdmin } from '@/components/materials/dashboard';
 
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -708,6 +709,7 @@ export default function StudioConstructionView({
       ===================================================================== */}
       {mode === 'materials' && (
         <>
+          <MarketplaceAdmin />
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6DEC8] bg-white p-5 shadow-xs">
             <div>
               <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#926C15]">

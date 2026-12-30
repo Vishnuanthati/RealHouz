@@ -11,7 +11,9 @@ export async function GET(
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
 
-  const photo = readProfessionalDocument(pro.id, 'profilePhoto');
+  const kind = new URL(_req.url).searchParams.get('kind');
+  const key = pro.category==='materials' && (kind==='shopExterior'||kind==='shopInterior') ? kind : 'profilePhoto';
+  const photo = readProfessionalDocument(pro.id, key);
   if (!photo || !photo.mimeType.startsWith('image/')) {
     return NextResponse.json({ error: 'Photo not found' }, { status: 404 });
   }
@@ -20,7 +22,8 @@ export async function GET(
     status: 200,
     headers: {
       'Content-Type': photo.mimeType,
-      'Cache-Control': 'public, max-age=300',
+      'Cache-Control': 'private, max-age=0, must-revalidate',
+      'X-Content-Type-Options':'nosniff',
     },
   });
 }
