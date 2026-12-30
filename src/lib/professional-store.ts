@@ -914,7 +914,7 @@ export function updateProfessionalProfile(
 
   records[idx] = {
     ...records[idx],
-    ...patch,
+    ...Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)),
     updatedAt: new Date().toISOString(),
   };
   writeJsonArray(PRO_FILE, records);

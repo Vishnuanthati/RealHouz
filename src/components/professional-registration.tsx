@@ -360,7 +360,7 @@ export default function ProfessionalRegistrationFlow({
       }
     }
     if (currentStep === 3) {
-      if (registrationType === 'Company' && !companyName.trim()) {
+      if ((registrationType === 'Company' || category === 'materials') && !companyName.trim()) {
         return 'Enter your company or business name.';
       }
       if (!designation.trim()) return 'Enter your professional designation.';
@@ -910,7 +910,7 @@ export default function ProfessionalRegistrationFlow({
                       : category === 'interiors'
                         ? 'Designer or Studio Name'
                         : 'Firm / Company Name'}
-                  {registrationType === 'Company' ? ' *' : ' (If Applicable)'}
+                  {registrationType === 'Company' || category === 'materials' ? ' *' : ' (If Applicable)'}
                   <input
                     type="text"
                     value={companyName}
@@ -1227,6 +1227,12 @@ export default function ProfessionalRegistrationFlow({
                       <option value="Retailer">Retailer</option>
                     </select>
                   </label>
+                  <label className="block text-xs font-semibold text-[#4F4535]">
+                    Opening time
+                    <input type="time" value={details.opens || ''} onChange={e=>setDetail('opens',e.target.value)} className="mt-1 w-full rounded-xl border p-2" />
+                  </label>
+                  <label>Closing time<input type="time" value={details.closes || ''} onChange={e=>setDetail('closes',e.target.value)} className="mt-1 w-full rounded-xl border p-2" /></label>
+                  <label>GST number (if applicable)<input value={details.gst || ''} maxLength={15} onChange={e=>setDetail('gst',e.target.value.toUpperCase())} className="mt-1 w-full rounded-xl border p-2" /></label>
                   <label className="block text-xs font-semibold text-[#4F4535]">
                     Available Brands
                     <input

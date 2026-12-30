@@ -22,6 +22,9 @@ import AdminSellerRequests from './admin-seller-requests';
 import BrandWordmark from './brand-wordmark';
 import AuthPanel, { type Identity } from './auth-panel';
 import { DEMO_IDENTITY_KEY, useSiteShell } from './site-shell';
+import { MaterialComparison } from './materials/comparison';
+import { BookingHistory } from './materials/activity';
+import { MaterialLink } from './materials/client';
 import ComparePropertiesPage from './compare/compare-properties-page';
 import CreateProjectStudio from './design-studio/create-project-studio';
 import StudioRequirementsSidebar from './studio/studio-requirements-sidebar';
@@ -553,6 +556,7 @@ export default function StudioApp({ initialPage = 'home' }: { initialPage?: stri
       {page === 'discover' && <><Discovery admin={user?.role === 'admin' && !user.demo} favorites={favorites} onSave={favorite} properties={allListings} onOpenStudio={openStudio} onOpen={l => { setActive(l); setModal('detail') }} onScheduleVisit={l => requestVisit(l)} onContactSeller={l => { setActive(l); setModal('detail') }} /><div className="section"><button className="button secondary" onClick={() => go('sales')}>Sales and bookings</button> <button className="button secondary" onClick={() => go('services')}>Property services</button></div></>}
       {page === 'services' && <PropertyServices key={user?.id ?? 'guest'} user={user} properties={allListings} />}
       {page === 'sales' && <SalesDesk key={user?.id ?? 'guest'} user={user} properties={allListings} />}
+      {page === 'compare' && <MaterialComparison />}
       {page === 'compare' && <ComparePropertiesPage ownerId={user?.id ?? 'guest-local'} properties={allListings} favorites={favorites} onSaveFavorite={l => void favorite(l)} onViewProperty={l => { setActive(l); setModal('detail') }} onScheduleVisit={l => requestVisit(l)} onBack={() => go('discover')} tell={tell} />}
       {(page === 'projects' || page === 'create-project') && (
         <section className="w-full">
@@ -577,6 +581,7 @@ export default function StudioApp({ initialPage = 'home' }: { initialPage?: stri
             </div>
           ) : (
             <div key="projects" className="studio-tab-content-enter">
+              {user && !user.demo && <BookingHistory userId={user.id} />}
               <MyProjectsSection
                 user={user}
                 projects={projects}
@@ -1091,6 +1096,7 @@ function Studio({ interiorRooms, site, setSite, design, setDesign, config, setCo
     </div></div>
   ) : (
     <div className="mx-auto max-w-[1400px]">
+      {tab === 'estimates' && <MaterialLink location={site.address} brief={[site.use, site.width+' × '+site.depth+' '+site.unit, design.floors+' floors', 'Budget INR '+budgetReport.totalEstimatedBudgetInr].join(', ')} requirements={budgetReport.materials.map(m=>({...m,quantity:Number(m.quantity.replaceAll(',',''))}))} />}
       {tab === 'estimates' && <ConstructionEstimates report={budgetReport} maxBudgetInr={config.budget.maxBudgetInr} interiorSyncedFromStudio={interiorSavedCost !== undefined} onOpenInteriorStudio={onOpenInteriorPage} />}
       {tab === 'rules' && <div className="rules-panel"><div className="notice"><Info size={17} /><span>{r.status} · {site.sample ? 'Sample historical rule excerpt. No real parcel has been verified.' : 'Live feasibility is blocked until authoritative coverage is published.'}</span></div>{r.missing.length > 0 ? <><h3>What needs verification?</h3><ul>{r.missing.map(m => <li key={m}>{m}</li>)}</ul></> : <><h3>Why This Result?</h3><p>{r.clause}</p><div className="formula">{r.formula}</div><p>Checked rectangle: {r.buildWidth?.toFixed(3)} × {r.buildDepth?.toFixed(3)} m. Historical table height ceiling: {r.maxHeight} m. A permitted maximum floor count, coverage cap and parking capacity are not resolved.</p><p>Road classification: {site.road.toFixed(3)} {site.unit} → {r.road.toFixed(3)} m. Rule 5(xvii) uses statutory equivalences for listed road widths only.</p></>}<div className="source-card"><span className="tag">OFFICIAL SOURCE · HISTORICAL EXCERPT</span><h3>G.O.Ms.No.168 · Building Rules, 2012</h3><p>Rule 5(b), Table III rows 3–4; Rule 4 approach roads; Rule 5(xvii). Excerpt coverage: independent residential, R1/R2 demo, plots above 100 and up to 300 m², roads 9–24 m, height up to 10 m.</p><a href={RULE_URL} target="_blank" rel="noreferrer">Read official source <ArrowUpRight size={15} /></a><small>Source order date: 07 Apr 2012 · Version {r.version}</small></div><div className="source-card"><h3>Metropolitan Development Plan 2031</h3><p>G.O.33 dated 24 Jan 2013, Section A, Table 1.1: R1/R2 residential use categories. This excerpt does not establish the zone of an entered parcel.</p><a href={ZONE_URL} target="_blank" rel="noreferrer">View zoning source <ArrowUpRight size={15} /></a></div><h3>Coverage register</h3><p>Current verified live planning areas: <b>0</b>. Hyderabad-region sample only. Current jurisdiction notifications, amendment chain, sanctioned layout, road widening, lake / FTL / buffer restrictions, airport and other site-specific controls must be resolved before publishing live coverage.</p><div className="source-links"><a href="https://buildnow.telangana.gov.in/go-and-act/" target="_blank" rel="noreferrer">Current government-order register ↗</a><a href="https://hydraa.telangana.gov.in/functions/asset-protection" target="_blank" rel="noreferrer">HYDRAA asset protection ↗</a><a href="https://lakes.hmda.gov.in/" target="_blank" rel="noreferrer">HMDA lake records ↗</a></div></div>}
       {tab === 'timeline' && <Timeline design={design} other={other} onChange={onSchedule} config={config} budgetReport={budgetReport} />}

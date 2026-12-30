@@ -1,4 +1,5 @@
 'use client';
+import { MaterialLink } from './materials/client';
 
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -930,6 +931,7 @@ export default function EstimationPage() {
 
               <div className="space-y-2">
                 <h3 className="text-sm font-bold text-[#1C1710]">Material Quantities Summary</h3>
+                <MaterialLink requirements={estimation.materialSummary} location={plot.city} brief={[req.buildingType,req.floors+' floors',plot.plotLength+' × '+plot.plotWidth+' '+plot.measurementUnit,'Budget INR '+plot.userTotalBudget].join(', ')} />
                 <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5 text-xs">
                   {estimation.materialSummary.map((mat) => (
                     <div key={mat.name} className="rounded-xl border border-[#E6DEC8] bg-[#FBF8F1] p-3">

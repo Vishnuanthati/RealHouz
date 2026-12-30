@@ -40,6 +40,7 @@ import {
 } from '@/lib/studio-architect';
 import type { RoomInteriorConfig } from '@/lib/interior-catalog';
 import type { Identity } from '@/components/auth-panel';
+import { MaterialLink } from '../materials/client';
 import PlotPlan from '@/components/plot-plan';
 
 const Scene = dynamic(() => import('@/components/scene'), {
@@ -368,6 +369,7 @@ export default function MyProjectsSection({
                           {p.name}
                         </h3>
 
+                        <MaterialLink project={p.id} location={p.site.address} brief={[buildingType, floors+' floors',plotDimensions,'Budget INR '+budget].join(', ')} requirements={calculateConstructionBudget(p.studio_config || createInitialStudioConfig(p.site,p.design),p.site,p.design).materials.map(m=>({...m,quantity:Number(m.quantity.replaceAll(',',''))}))} />
                         <dl className="mt-3 grid grid-cols-2 gap-2.5 rounded-xl border border-[#E6DEC8] bg-[#FDFBF7] p-3 text-xs">
                           <div>
                             <dt className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#6B5E48]">

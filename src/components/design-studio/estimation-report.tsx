@@ -1,4 +1,5 @@
 'use client';
+import { MaterialLink } from '../materials/client';
 
 import { useEffect, useState } from 'react';
 import {
@@ -217,6 +218,7 @@ export default function EstimationReport({
         </div>
       </div>
 
+      <MaterialLink requirements={estimate.materials} />
       {/* 2. Construction Material Estimation Table (Configurable Rates) */}
       <div className="rounded-3xl border border-[#E6DEC8] bg-white p-6 shadow-sm">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
