@@ -1,9 +1,18 @@
 import { getSessionUser } from '@/lib/auth-server';
 import { loadDiscoverCatalog } from '@/lib/discover-server';
 import { db, PartnerError, transaction } from './db';
+import { ensurePersistentDefaultAgents } from './default-agents';
 import { requestSchema, type PublicAgent } from './shared';
 
 export async function publicAgents(id?: string): Promise<PublicAgent[]> {
+  if (!process.env.DATABASE_URL) {
+    const defaults = await ensurePersistentDefaultAgents();
+    if (id) {
+      return defaults.filter((a) => a.id === id);
+    }
+    return defaults;
+  }
+
   const result = await db().query(
     `select a.id,name,agent_type,agency,experience,city,locations,languages,specializations,biography,demo,
     rera_id,authority,expiry::text,exists(select 1 from realhouz_partners.files where agent_id=a.id and kind='photo') has_photo,
