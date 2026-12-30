@@ -102,6 +102,14 @@ test('AI Interior Redesign section works inside Building Studio -> Interiors wit
   await expect(aiSection).toBeVisible();
   await expect(aiSection.getByRole('heading', { name: 'AI Interior Redesign' })).toBeVisible();
 
+  // Describe Your Dream Interior textarea is ALWAYS visible even before uploading an image
+  const dreamBox = aiSection.getByLabel('Describe Your Dream Interior');
+  await expect(dreamBox).toBeVisible();
+  await expect(dreamBox).toHaveAttribute(
+    'placeholder',
+    'Describe how you want to redesign your room, including furniture, colours, lighting, flooring, materials and decorations...'
+  );
+
   // Upload a room image
   await aiSection.getByLabel('Upload room image').setInputFiles({
     name: 'living-room.png',
@@ -112,13 +120,18 @@ test('AI Interior Redesign section works inside Building Studio -> Interiors wit
   await expect(aiSection.getByAltText('Uploaded room preview')).toBeVisible();
   await expect(aiSection.getByText(/AI Detected: Living Room/i)).toBeVisible();
 
+  await dreamBox.fill('Modern warm oak living room with linen sofa and brass pendant lighting');
+
   // Select a tool and style
   await aiSection.getByRole('button', { name: /Empty Room Furnishing/i }).click();
   await aiSection.getByRole('button', { name: /Japandi/i }).click();
 
-  // Generate AI Interior Design
-  await aiSection.getByRole('button', { name: 'Generate AI Interior Design' }).click();
+  // Generate AI Interior Design from Describe Your Dream Interior
+  await aiSection.getByRole('button', { name: 'Generate AI Interior Design' }).first().click();
 
+  await expect(aiSection.getByAltText('Generated dream interior side-by-side')).toBeVisible();
+  await expect(aiSection.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
+  await expect(aiSection.getByRole('button', { name: 'Regenerate', exact: true })).toBeVisible();
   await expect(aiSection.getByLabel('Before and after comparison slider')).toBeVisible();
   await expect(aiSection.getByRole('button', { name: 'Side-by-Side' })).toBeVisible();
   await expect(aiSection.getByRole('button', { name: 'Variation 2' })).toBeVisible();

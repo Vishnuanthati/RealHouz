@@ -105,6 +105,7 @@ export default function AiInteriorRedesignSection({
 
   const [detectingRoom, setDetectingRoom] = useState(false);
   const [roomAnalysis, setRoomAnalysis] = useState<RoomAnalysisSummary | null>(null);
+  const [dreamPrompt, setDreamPrompt] = useState('');
 
   const [config, setConfig] = useState<AiInteriorRedesignConfig>(DEFAULT_AI_REDESIGN_CONFIG);
 
@@ -242,9 +243,14 @@ export default function AiInteriorRedesignSection({
     }
   };
 
-  const handleGenerate = async () => {
+  const handleGenerate = async (customDreamPrompt?: string) => {
     if (!roomImage) {
       setGenerationError('Please upload a room image first.');
+      return;
+    }
+    const effectiveDreamPrompt = (customDreamPrompt ?? '').trim();
+    if (customDreamPrompt !== undefined && !effectiveDreamPrompt) {
+      setGenerationError('Please describe your dream interior before generating.');
       return;
     }
     setGenerating(true);
@@ -258,6 +264,7 @@ export default function AiInteriorRedesignSection({
         body: JSON.stringify({
           roomImageDataUrl: roomImage,
           inspirationImageDataUrl: inspirationImage,
+          dreamPrompt: effectiveDreamPrompt || undefined,
           config,
           roomAnalysis,
         }),
@@ -677,6 +684,142 @@ export default function AiInteriorRedesignSection({
           <AlertCircle size={14} /> {uploadError}
         </div>
       )}
+
+      {/* Describe Your Dream Interior (always visible below upload section) */}
+      <div
+        id="describe-dream-interior-section"
+        className="space-y-3 rounded-2xl border border-[#926C15]/35 bg-[#FAF7EF]/70 p-4 shadow-xs"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <label
+              htmlFor="dream-interior-prompt"
+              className="block text-sm font-bold text-[#1C1710]"
+            >
+              Describe Your Dream Interior
+            </label>
+            <p className="!m-0 text-xs text-[#6B5E48]">
+              Enter a custom prompt describing furniture, colours, lighting, flooring, materials,
+              decorations, and interior styles. Your original room structure, walls, doors,
+              windows, and perspective will be preserved.
+            </p>
+          </div>
+        </div>
+
+        <textarea
+          id="dream-interior-prompt"
+          rows={3}
+          value={dreamPrompt}
+          onChange={(e) => setDreamPrompt(e.target.value)}
+          placeholder="Describe how you want to redesign your room, including furniture, colours, lighting, flooring, materials and decorations..."
+          className="w-full rounded-xl border border-[#E6DEC8] bg-white px-3.5 py-2.5 text-xs text-[#1C1710] placeholder:text-[#6B5E48]/65 focus:border-[#926C15] focus:outline-none"
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => void handleGenerate(dreamPrompt)}
+            disabled={generating || !roomImage || !dreamPrompt.trim()}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#926C15] px-5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#76550F] disabled:opacity-50"
+          >
+              {generating ? (
+                <>
+                  <Loader2 size={15} className="animate-spin" /> Generating AI Interior Design…
+                </>
+              ) : (
+                <>
+                  <Sparkles size={15} /> Generate AI Interior Design
+                </>
+              )}
+            </button>
+
+            {generationError && (
+              <div
+                role="alert"
+                className="flex flex-1 items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-900"
+              >
+                <span className="flex items-center gap-1.5 font-medium">
+                  <AlertCircle size={14} className="shrink-0" /> {generationError}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleGenerate(dreamPrompt.trim() ? dreamPrompt : undefined)}
+                  className="shrink-0 rounded-lg border border-red-300 bg-white px-2.5 py-1 font-bold text-red-800 hover:bg-red-100"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+          </div>
+
+          {roomImage && activeGeneratedImage && !generating && (
+            <div className="space-y-3 border-t border-[#E6DEC8] pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="text-xs font-bold uppercase tracking-wider text-[#926C15]">
+                  Original vs. Generated Interior
+                </strong>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      triggerImageDownload(
+                        activeGeneratedImage,
+                        `realhouz-${config.roomType.toLowerCase().replace(/\s+/g, '-')}-dream-interior.png`
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6DEC8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1710] hover:border-[#926C15]"
+                  >
+                    <Download size={13} /> Download
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void downloadBeforeAfterComparison(
+                        roomImage,
+                        activeGeneratedImage,
+                        `realhouz-${config.roomType.toLowerCase().replace(/\s+/g, '-')}-before-after.png`
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E6DEC8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1C1710] hover:border-[#926C15]"
+                  >
+                    <Download size={13} /> Before/After Comparison
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleGenerate(dreamPrompt.trim() ? dreamPrompt : undefined)}
+                    disabled={generating}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#1C1710] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#926C15] disabled:opacity-50"
+                  >
+                    <RefreshCw size={13} /> Regenerate
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="overflow-hidden rounded-xl border border-[#E6DEC8] bg-white">
+                  <div className="border-b border-[#E6DEC8] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6B5E48]">
+                    Original Room
+                  </div>
+                  <img
+                    src={roomImage}
+                    alt="Original room side-by-side"
+                    className="max-h-[320px] w-full object-contain bg-[#FAF7EF]"
+                  />
+                </div>
+                <div className="overflow-hidden rounded-xl border border-[#926C15]/40 bg-white">
+                  <div className="border-b border-[#E6DEC8] px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#926C15]">
+                    AI Generated Interior
+                  </div>
+                  <img
+                    src={activeGeneratedImage}
+                    alt="Generated dream interior side-by-side"
+                    className="max-h-[320px] w-full object-contain bg-[#FAF7EF]"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
 
       {/* Step 2: AI Design Tools (11 selectable visual cards) */}
       <div className="space-y-2.5">
@@ -1100,33 +1243,11 @@ export default function AiInteriorRedesignSection({
           </div>
         )}
 
-        {/* Additional Requirements */}
-        {relevantFields.has('additionalRequirements') && (
-          <div>
-            <label
-              htmlFor="ai-additional-requirements"
-              className="mb-1 block text-xs font-bold text-[#1C1710]"
-            >
-              Additional Requirements
-            </label>
-            <textarea
-              id="ai-additional-requirements"
-              rows={2}
-              value={config.additionalRequirements}
-              onChange={(e) =>
-                setConfig((prev) => ({ ...prev, additionalRequirements: e.target.value }))
-              }
-              placeholder="E.g., Keep the balcony door unobstructed, add a sleek pooja niche, use pet-friendly upholstery…"
-              className="w-full rounded-xl border border-[#E6DEC8] bg-white px-3 py-2 text-xs text-[#1C1710] placeholder:text-[#6B5E48]/60"
-            />
-          </div>
-        )}
-
         {/* Generate CTA */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <button
             type="button"
-            onClick={() => void handleGenerate()}
+            onClick={() => void handleGenerate(dreamPrompt.trim() ? dreamPrompt : undefined)}
             disabled={generating || !roomImage}
             className="inline-flex items-center gap-2 rounded-xl bg-[#926C15] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#76550F] disabled:opacity-50"
           >

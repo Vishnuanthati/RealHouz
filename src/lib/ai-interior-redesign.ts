@@ -486,6 +486,7 @@ export interface SavedAiInteriorDesign {
 export const aiRedesignRequestSchema = z.object({
   roomImageDataUrl: z.string().min(30, 'Please upload a room image first.'),
   inspirationImageDataUrl: z.string().optional().nullable(),
+  dreamPrompt: z.string().trim().max(2000).optional().nullable(),
   config: z.object({
     tool: z.string(),
     roomType: z.string(),
@@ -541,11 +542,32 @@ export const aiEditRequestSchema = z.object({
 export function buildInteriorRedesignPrompt(
   config: AiInteriorRedesignConfig,
   analysis?: Partial<RoomAnalysisSummary> | null,
-  hasInspiration?: boolean
+  hasInspiration?: boolean,
+  dreamPrompt?: string | null
 ): string {
   const toolMeta = AI_DESIGN_TOOLS.find((t) => t.id === config.tool) ?? AI_DESIGN_TOOLS[0];
   const palette = AI_COLOR_PALETTES.find((p) => p.id === config.colorPaletteId);
   const relevant = new Set(toolMeta.relevantFields);
+
+  if (dreamPrompt && dreamPrompt.trim().length > 0) {
+    const keep: string[] = [
+      'exact camera perspective',
+      'room proportions and dimensions',
+      'structural walls',
+      'all doors and door frames',
+      'all windows and natural light openings',
+    ];
+    return [
+      `Photorealistic architectural interior photograph transforming this ${config.roomType} according to the user's exact description: "${dreamPrompt.trim()}".`,
+      hasInspiration
+        ? 'Incorporate material, mood, and colour inspiration from the provided reference image.'
+        : '',
+      `CRITICAL PRESERVATION: Strictly preserve ${keep.join(', ')} from the original uploaded room image.`,
+      'Render with realistic global illumination, physically accurate shadows, natural material textures, and zero architectural distortion.',
+    ]
+      .filter(Boolean)
+      .join(' ');
+  }
 
   const lines: string[] = [
     `Photorealistic architectural interior photograph executing "${toolMeta.label}" for a ${config.roomType}.`,

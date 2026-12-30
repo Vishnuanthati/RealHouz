@@ -30,7 +30,8 @@ export async function POST(req: Request) {
     const promptUsed = buildInteriorRedesignPrompt(
       config,
       analysis,
-      Boolean(parsed.data.inspirationImageDataUrl)
+      Boolean(parsed.data.inspirationImageDataUrl),
+      parsed.data.dreamPrompt
     );
 
     const variations = await generateInteriorImagesFromApi({

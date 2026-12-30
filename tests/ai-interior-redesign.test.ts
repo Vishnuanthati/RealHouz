@@ -74,6 +74,19 @@ describe('AI Interior Redesign Engine & Persistence', () => {
     expect(prompt).toContain('reference image');
   });
 
+  test('buildInteriorRedesignPrompt honors custom dreamPrompt while preserving structure', () => {
+    const prompt = buildInteriorRedesignPrompt(
+      DEFAULT_AI_REDESIGN_CONFIG,
+      null,
+      false,
+      'Warm Japandi living room with oak wood slats, linen sofa, and paper pendant lamp'
+    );
+    expect(prompt).toContain('Warm Japandi living room with oak wood slats');
+    expect(prompt).toContain('structural walls');
+    expect(prompt).toContain('all doors and door frames');
+    expect(prompt).toContain('all windows and natural light openings');
+  });
+
   test('buildInteriorEditPrompt preserves unmentioned elements while applying user edit', () => {
     const prompt = buildInteriorEditPrompt({
       instruction: 'Change the sofa colour to blue',
