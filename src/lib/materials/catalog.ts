@@ -30,8 +30,50 @@ export const productSchema = z.object({
   delivery: z.boolean(), freight: money, eta: short, policy: z.string().max(1500),
   images: z.array(fileRef).max(6), video: fileRef.nullable(), certificate: fileRef.nullable(),
   offer: offerSchema.nullable()
-}).refine(p => p.original >= p.price && (!p.maximum || p.maximum >= p.minimum) &&
-  ((p.bulkPrice === null && p.bulkQuantity === null) || (p.bulkQuantity !== null && p.bulkPrice !== null && p.bulkPrice > 0 && p.bulkPrice <= p.price)), 'Check the prices and booking limits.');
+}).superRefine((p, ctx) => {
+  if (p.original < p.price) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['price'],
+      message: 'Selling price cannot be greater than original price.',
+    });
+  }
+  if (p.maximum !== null && p.maximum < p.minimum) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['maximum'],
+      message: 'Maximum booking quantity must be at least the minimum booking quantity.',
+    });
+  }
+  if (p.bulkPrice !== null && p.bulkQuantity === null) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['bulkQuantity'],
+      message: 'Enter a bulk quantity threshold when bulk unit price is set.',
+    });
+  }
+  if (p.bulkQuantity !== null && p.bulkPrice === null) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['bulkPrice'],
+      message: 'Enter a bulk unit price when bulk quantity threshold is set.',
+    });
+  }
+  if (p.bulkPrice !== null && p.bulkPrice <= 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['bulkPrice'],
+      message: 'Bulk unit price must be greater than 0.',
+    });
+  }
+  if (p.bulkPrice !== null && p.bulkPrice > p.price) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['bulkPrice'],
+      message: 'Bulk unit price cannot exceed the selling price.',
+    });
+  }
+});
 export type Details = z.infer<typeof productSchema>;
 export type Product = Details & {id:string;shop:string;stock:number;reserved:number;active:number;revision:number};
 export type Shop = {id:string;name:string;owner:string;city:string;locality:string;address:string;phone:string;areas:string[];categories:string[];description:string;hours:string;photo:string;banner:string;lat:number|null;lng:number|null;sample?:boolean};

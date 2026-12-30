@@ -463,7 +463,9 @@ export default function StudioApp({ initialPage = 'home' }: { initialPage?: stri
   const activeBuyTab = page === 'villas' ? 'villas' : 'plots';
   const activeProjectsTab = page === 'create-project' ? 'create-project' : 'projects';
   return <div className="studio-shell-enter">
-    <div className="demo-bar"><span className="status-dot" />{user?.demo ? `Local demo · ${user.role} workspace` : 'Preview release · fictional sample properties'}<span className="demo-note">Live planning coverage awaits verification</span><button onClick={() => { const demoBuyer: Identity = { id: 'demo-buyer', name: 'Vishnu', role: 'buyer', demo: true }; setUser(demoBuyer); try { sessionStorage.setItem(DEMO_IDENTITY_KEY, JSON.stringify(demoBuyer)) } catch { } tell('Demo buyer active. Data stays in this browser; no real enquiry is sent.') }}>Try buyer demo <ArrowRight size={12} /></button></div>
+    {!(user?.role === 'professional' && (page === 'professional-dashboard' || page === 'dashboard')) && (
+      <div className="demo-bar"><span className="status-dot" />{user?.demo ? `Local demo · ${user.role} workspace` : 'Preview release · fictional sample properties'}<span className="demo-note">Live planning coverage awaits verification</span><button onClick={() => { const demoBuyer: Identity = { id: 'demo-buyer', name: 'Vishnu', role: 'buyer', demo: true }; setUser(demoBuyer); try { sessionStorage.setItem(DEMO_IDENTITY_KEY, JSON.stringify(demoBuyer)) } catch { } tell('Demo buyer active. Data stays in this browser; no real enquiry is sent.') }}>Try buyer demo <ArrowRight size={12} /></button></div>
+    )}
     <main key={mainKey}>
       {page === 'home' && <>
         <section className="hero" aria-labelledby="home-title">

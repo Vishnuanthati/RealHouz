@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { listPublicApprovedProfessionals } from '@/lib/professional-store';
 import { hasAdminPermission } from '@/lib/admin-rbac';
 import {
   appendAdminActivityLog,
@@ -87,8 +88,38 @@ export async function GET(req: NextRequest) {
   }
 
   if (domain === 'builders') {
+    const existing = listBuilders();
+    const seenIds = new Set(existing.map((b) => b.id));
+    const syncedPros = listPublicApprovedProfessionals()
+      .filter((p) => p.category !== 'materials' && !seenIds.has(p.id))
+      .map((p) => ({
+        id: p.id,
+        companyName: p.displayName,
+        roleType:
+          p.category === 'architects'
+            ? ('Architect' as const)
+            : ('Builder' as const),
+        contactPerson: p.fullName,
+        email: '',
+        phone: '',
+        officeLocation: `${p.locality}, ${p.city}`,
+        serviceLocations: p.serviceLocations,
+        experienceYears: p.yearsOfExperience || 5,
+        specializations: [p.primarySubcategory, ...p.subcategories.slice(0, 3)],
+        registrationDetails: p.registrationId,
+        documents: [{ name: 'Verified Credentials', status: 'Verified' as const }],
+        completedProjects: Number(p.categoryDetails?.completedProjects) || 0,
+        ongoingProjects: 0,
+        minRateSqFt: 1650,
+        maxRateSqFt: 2450,
+        rating: 4.8,
+        complaintsCount: 0,
+        status: 'Active' as const,
+        verificationStatus: 'Verified' as const,
+        updatedAt: new Date().toISOString(),
+      }));
     return NextResponse.json({
-      builders: listBuilders(),
+      builders: [...syncedPros, ...existing],
     });
   }
 

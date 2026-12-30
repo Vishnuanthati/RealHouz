@@ -10,6 +10,11 @@ const state = globalThis as typeof globalThis & { materialQueue?: Promise<unknow
 export async function materialTransaction<T>(work: (query: Query) => Promise<T>): Promise<T> {
   if (process.env.DATABASE_URL && !process.env.REALHOUZ_DATA_DIR) {
     return transaction(async client => {
+      const check = await client.query("select to_regclass('public.rh_materials') as tbl");
+      if (!check.rows[0]?.tbl) {
+        const schema = readFileSync(path.join(process.cwd(), 'supabase/migrations/013_material_marketplace.sql'), 'utf8');
+        await client.query(schema);
+      }
       const query: Query = async (sql, values = []) => {
         let index = 0;
         return (await client.query(sql.replace(/\?/g, () => '$' + ++index), values)).rows;
@@ -17,7 +22,7 @@ export async function materialTransaction<T>(work: (query: Query) => Promise<T>)
       return work(query);
     });
   }
-  if (process.env.VERCEL || (process.env.NODE_ENV === 'production' && !process.env.REALHOUZ_DATA_DIR))
+  if (process.env.VERCEL && !process.env.DATABASE_URL && !process.env.REALHOUZ_DATA_DIR)
     throw new Error('Set DATABASE_URL and apply marketplace migration 013 for production.');
   const run = async () => {
     const { DatabaseSync } = await import('node:sqlite');

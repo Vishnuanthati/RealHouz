@@ -232,6 +232,7 @@ export function SiteShellProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    const prevRole = user?.role;
     await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {});
     try {
       sessionStorage.removeItem(DEMO_IDENTITY_KEY);
@@ -243,7 +244,11 @@ export function SiteShellProvider({ children }: { children: React.ReactNode }) {
     }
     setUser(null);
     setToast('Signed out.');
-  }, [user]);
+    if (prevRole === 'seller' || prevRole === 'professional' || prevRole === 'agent') {
+      router.push('/');
+      setAuthModal({ initialRole: 'seller' });
+    }
+  }, [router, user]);
 
   const registerStudioNavigator = useCallback((fn: ((page: string) => void) | null) => {
     studioNavigatorRef.current = fn;
@@ -706,7 +711,8 @@ function SiteNavbar({
             </Link>
           </div>
 
-          {/* Center: Horizontal Navigation Links */}
+          {/* Center: Horizontal Navigation Links (hidden on Professional / Shop Owner Dashboard) */}
+          {!(user?.role === 'professional' && (pathname === '/professional-dashboard' || pathname === '/dashboard' || studioPage === 'professional-dashboard' || studioPage === 'dashboard')) && (
           <nav
             aria-label="Primary navigation"
             className="hidden h-full items-center justify-self-center gap-3 xl:flex 2xl:gap-4"
@@ -1027,9 +1033,21 @@ function SiteNavbar({
             <Link href="/agents" className="rh-agents-nav" aria-current={agentsActive ? 'page' : undefined}
                 onClick={e => handleProtectedRouteClick(e, '/agents', 'agents')}> Agents</Link>
           </nav>
+          )}
 
           {/* Right: Sign In / Active Account + Mobile Menu Toggle */}
-          <div data-signed-in={Boolean(user)} className="rh-nav-actions flex shrink-0 items-center justify-end gap-2 sm:gap-2.5">
+          <div
+            data-signed-in={Boolean(user)}
+            className={`rh-nav-actions col-start-3 flex shrink-0 items-center justify-end justify-self-end gap-2 sm:gap-2.5 ${
+              user?.role === 'professional' &&
+              (pathname === '/professional-dashboard' ||
+                pathname === '/dashboard' ||
+                studioPage === 'professional-dashboard' ||
+                studioPage === 'dashboard')
+                ? 'origin-right scale-105'
+                : ''
+            }`}
+          >
             <button type="button" aria-label="Partner with RealHouz (Broker/Agent)"
               title="Partner with RealHouz (Broker/Agent)" className="rh-partner-trigger" onClick={openPartnerForm}>
               <Handshake size={16}/><span>Partner with RealHouz (Broker/Agent)</span>
@@ -1092,10 +1110,10 @@ function SiteNavbar({
                 <input type="hidden" name="signin" value="1" />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DEC8] bg-white px-2.5 py-1.5 text-[12px] font-semibold text-[#1C1710] shadow-xs transition hover:border-[#DBB42C] hover:bg-[#FFFFFF] hover:text-[#1C1710] sm:gap-2 sm:px-4 sm:py-2 sm:text-[13px]"
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#E6DEC8] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#1C1710] shadow-xs transition hover:border-[#DBB42C] hover:bg-[#FFFFFF] hover:text-[#1C1710] sm:gap-2 sm:px-4 sm:py-2 sm:text-[13px]"
                 >
-                  <span>Sign In</span>
-                  <ArrowUpRight size={15} className="text-[#926C15]" />
+                  <span className="whitespace-nowrap">Sign In</span>
+                  <ArrowUpRight size={15} className="shrink-0 text-[#926C15]" />
                 </button>
               </form>
             )}

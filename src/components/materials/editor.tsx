@@ -1,25 +1,35 @@
 'use client';
 import {useState} from 'react';
 import {MATERIAL_CATEGORY_FIELDS} from '@/lib/professional-catalog';
-import {units,type Product,type Shop,type Details} from '@/lib/materials/catalog';
+import {productSchema,units,type Product,type Shop,type Details} from '@/lib/materials/catalog';
 import {PartnerDialog} from '../agents/dialog';
 import {Feedback,upload,type Model} from './client';
 export function MaterialEditor({model,shop,product:p,close}:{model:Model;shop:Shop;product?:Product;close:()=>void}) {
   const [category,setCategory]=useState(p?.category||shop.categories[0]),[unit,setUnit]=useState(p?.unit||units[category]?.[0]||'piece');
   const [offer,setOffer]=useState(!!p?.offer),[kind,setKind]=useState(p?.offer?.kind||'Percentage'),[images,setImages]=useState(p?.images||[]);
   const [video,setVideo]=useState(p?.video||null),[cert,setCert]=useState(p?.certificate||null);
+  const [fieldErrors,setFieldErrors]=useState<Record<string,string>>({});
   const spec=(MATERIAL_CATEGORY_FIELDS[category]||[{key:'type',label:'Material type',placeholder:''},{key:'size',label:'Dimensions / capacity',placeholder:''}]).filter(f=>!/price|deliveryCharges|^quantity$|^unit$|brand/i.test(f.key));
-  const field=(label:string,name:string,value:string|number|undefined='',type='text',required=false,min?:number)=><label>{label}<input name={name} defaultValue={value} type={type} required={required} min={min} step={type==='number'?'any':undefined}/></label>;
+  const field=(label:string,name:string,value:string|number|undefined='',type='text',required=false,min?:number)=><label>{label}<input name={name} defaultValue={value} type={type} required={required} min={min} step={type==='number'?'any':undefined} onChange={()=>{if(fieldErrors[name])setFieldErrors(prev=>{const n={...prev};delete n[name];return n;});}}/>{fieldErrors[name]&&<span className="mt-1 block text-xs font-medium text-red-700" role="alert">{fieldErrors[name]}</span>}</label>;
   return <PartnerDialog title={p?'Edit '+p.name:'Add material'} onClose={close}><form className="mm" onSubmit={e=>{
-    e.preventDefault();const f=new FormData(e.currentTarget),str=(key:string)=>String(f.get(key)||''),num=(key:string)=>Number(str(key)),optional=(key:string)=>str(key)===''?null:num(key);
+    e.preventDefault();setFieldErrors({});const f=new FormData(e.currentTarget),str=(key:string)=>String(f.get(key)||'').trim(),num=(key:string)=>Number(str(key)),optional=(key:string)=>str(key)===''?null:num(key);
+    const stockVal=p?p.stock:num('stock');
+    if(!p&&(!Number.isFinite(stockVal)||stockVal<0||!Number.isInteger(stockVal))){setFieldErrors({stock:'Enter a valid whole number for stock quantity (0 or more).'});return;}
     void model.run(async()=>{
       const uploaded=[...images];for(const file of f.getAll('images') as File[])if(file.size)uploaded.push(await upload(file,'image'));
       const file=async(key:string,kind:string,existing:string|null)=>{const v=f.get(key) as File;return v?.size?upload(v,kind):existing;};
       const details:Details={name:str('name'),brand:str('brand'),grade:str('grade'),category,unit,description:str('description'),specifications:Object.fromEntries(spec.map(s=>[s.label,str('spec-'+s.key)]).filter(([,v])=>v)),
         original:num('original'),price:num('price'),minimum:num('minimum'),maximum:optional('maximum'),bulkPrice:optional('bulkPrice'),bulkQuantity:optional('bulkQuantity'),tax:num('tax'),delivery:f.has('delivery'),
         freight:num('freight'),eta:str('eta'),policy:str('policy'),images:uploaded,video:await file('video','video',video),certificate:await file('certificate','certificate',cert),
-        offer:offer?{label:str('label'),kind,value:kind==='Free delivery'?0:num('value'),threshold:num('threshold'),start:str('start'),end:str('end'),coupon:str('coupon').trim().toUpperCase()}:null};
-      await model.send({action:'product',id:p?.id,revision:p?.revision,details,stock:num('stock')});close();
+        offer:offer?{label:str('label'),kind,value:kind==='Free delivery'?0:num('value'),threshold:num('threshold'),start:str('start'),end:str('end'),coupon:str('coupon').toUpperCase()}:null};
+      const parsed=productSchema.safeParse(details);
+      if(!parsed.success){
+        const errs:Record<string,string>={};
+        for(const issue of parsed.error.issues){const key=String(issue.path[0]||'form');if(!errs[key])errs[key]=issue.message;}
+        setFieldErrors(errs);
+        throw new Error(parsed.error.issues[0]?.message||'Please check the highlighted fields.');
+      }
+      await model.send({action:'product',id:p?.id,revision:p?.revision,details:parsed.data,stock:stockVal});close();
     },'Material saved.');
   }}>
   <div className="mm-fields"><label>Material category<select value={category} onChange={e=>{setCategory(e.target.value);setUnit(units[e.target.value]?.[0]||'piece');}}>{shop.categories.map(c=><option key={c}>{c}</option>)}</select></label>
